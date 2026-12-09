@@ -12,6 +12,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - `-RedactExisting` now masks passwords and tokens in the task command lines of reports made before 4.9.0, in the JSON and in the HTML, with the same note as a live run (#451, follow-up to GHSA-3xmq-62gm-6hxj). The parent of the output folder stays unchecked and three kinds of name stay best effort; both are recorded in [ADR 0009](docs/adr/0009-redaction-parent-folder-and-known-gaps.md).
 
+### Fixed
+
+- A feature removed in a release the upgrade skips is now found (#464). An upgrade from Windows Server 2012 R2 to 2019 passes 2016, and the check looked only at what the target release itself removed, so Identity Management for UNIX was not reported and Windows Setup stopped the upgrade. Each row of the feature table now names the release that removed or deprecated the feature, and a row applies when the upgrade reaches or passes that release. New rows: Identity Management for UNIX (`BLOCKER`, with Microsoft's removal command; also found as a DISM optional feature, which is read without changing anything), the Network Access Protection role services and the Windows Server Essentials Experience role (`ACTION`). A feature that is no longer developed is now reported for every later target too, not only the release that announced it. A new `Coverage` row says that the list is not complete and points to the Setup compatibility scan (`-TargetMediaPath`) as the more reliable check.
+
 ## [4.9.1] - 2026-11-23
 
 ### Fixed

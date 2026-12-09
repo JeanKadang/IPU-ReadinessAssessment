@@ -248,6 +248,7 @@ function Get-Module { [CmdletBinding()] param([Parameter(Position = 0)][string]$
 function Import-Module { [CmdletBinding()] param([Parameter(Position = 0)][string]$Name) }
 
 # ------------------------------------------- Windows feature cmdlets
+function Get-WindowsOptionalFeature { [CmdletBinding()] param([switch]$Online) if ($script:Fake.OptionalFeaturesThrow) { throw 'Simulated: DISM provider failed' } foreach ($k in @($script:Fake.OptionalFeatures.Keys)) { [pscustomobject]@{ FeatureName = $k; State = $(if ($script:Fake.OptionalFeatures[$k]) { 'Enabled' } else { 'Disabled' }) } } }
 function Get-WindowsFeature { [CmdletBinding()] param() if ($script:Fake.FeaturesThrow) { throw 'Simulated: ServerManager provider failed' } foreach ($k in @($script:Fake.Features.Keys)) { [pscustomobject]@{ Name = $k; Installed = [bool]$script:Fake.Features[$k] } } }
 function Get-WinSystemLocale { [CmdletBinding()] param() [pscustomobject]@{ Name = $script:Fake.SystemLocale } }
 function Get-HotFix { [CmdletBinding()] param() return @($script:Fake.HotFixes) }
@@ -335,7 +336,7 @@ function New-FakeMachine {
     $hosts = 'C:\Windows\System32\drivers\etc\hosts'
     if ($env:SystemRoot) { $hosts = Join-Path $env:SystemRoot 'System32\drivers\etc\hosts' }
     $f = @{
-        NativeCalls = @(); Fail = @{}; CimThrow = @(); FeaturesThrow = $false; MissingCommands = @('Get-Cluster', 'Get-VMSwitch')
+        NativeCalls = @(); Fail = @{}; CimThrow = @(); FeaturesThrow = $false; OptionalFeatures = @{ 'NetFx3' = $false }; OptionalFeaturesThrow = $false; MissingCommands = @('Get-Cluster', 'Get-VMSwitch')
         Shares = @(); ShareAccess = @{}
         SystemLocale = 'en-US'
         Cim = @{

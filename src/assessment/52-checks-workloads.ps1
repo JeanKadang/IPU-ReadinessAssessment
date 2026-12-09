@@ -145,12 +145,47 @@ function Invoke-WorkloadsCheck {
         Add-Result 'WORKLOAD' ('VDI: ' + $m.Label) $vdi.Status $vdi.Text (Get-DetectionEvidence $m) -Recommendation $vdi.Recommendation -Source 'Uninstall registry, Win32_Service; site policy BlockVdiIPU'
     }
 
-    # Features removed or no longer developed in the target release.
-    if ($null -ne $script:Data.Features) {
-        $installed = @($script:Data.Features.Keys | Where-Object { $script:Data.Features[$_] })
-        foreach ($f in (Get-FeatureLifecycleFinding $installed $TargetServerVersion)) {
-            Add-Result 'FEATURE_LIFECYCLE' $f.Name $f.Status ('Feature ' + $f.Feature + ' is installed') '' -Recommendation $f.Text -Kind $f.Kind -Source 'Microsoft: features removed or no longer developed'
+    # Features removed or no longer developed in the target release, or in a
+    # release the upgrade passes on the way (#464).
+    $lifecycleSource = [string]$script:Data.SourceRelease
+    $installed = @()
+    if ($null -ne $script:Data.Features) { $installed = @($script:Data.Features.Keys | Where-Object { $script:Data.Features[$_] }) }
+    # Some removed components are DISM optional features that Get-WindowsFeature
+    # does not list. They are read only when a row for this upgrade names one.
+    $optional = @(); $optionalRead = $true
+    $dismNames = Get-FeatureLifecycleDismName $lifecycleSource $TargetServerVersion
+    if ($dismNames.Count -gt 0) {
+        $optionalError = ''
+        try {
+            if (Test-CommandAvailable 'Get-WindowsOptionalFeature') {
+                $optional = @(Get-WindowsOptionalFeature -Online -ErrorAction Stop | Where-Object { [string]$_.State -match '^Enable' } | ForEach-Object { [string]$_.FeatureName })
+            } else {
+                $dism = Invoke-NativeCapture (Join-Path $env:windir 'System32\dism.exe') @('/English','/Online','/Get-Features','/Format:Table') 180
+                if ($dism.TimedOut -or $dism.ExitCode -ne 0) { throw ('dism.exe /Get-Features ' + $(if ($dism.TimedOut) { 'timed out' } else { 'returned exit code ' + $dism.ExitCode })) }
+                $optional = @(ConvertFrom-DismFeatureTable $dism.Lines)
+            }
+        } catch { $optionalRead = $false; $optionalError = $_.Exception.Message }
+        if (-not $optionalRead) {
+            $dismCommand = Get-RecommendationCommand 'DismFeatures'
+            Add-Result 'FEATURE_LIFECYCLE' 'OptionalFeatureInventory' 'MANUAL' 'The DISM optional features could not be read' $optionalError -Recommendation ('Check by hand, in an elevated prompt, that none of these features is enabled: ' + ($dismNames -join ', ') + ' (dism /online /get-features). Windows Setup refuses to upgrade while one of them is.') -Kind 'Finding' -Source 'Get-WindowsOptionalFeature / dism.exe' -Command $dismCommand.Command -CommandKind $dismCommand.Kind
         }
+    }
+    if ($null -ne $script:Data.Features -or $optional.Count -gt 0) {
+        foreach ($f in (Get-FeatureLifecycleFinding $installed $TargetServerVersion $lifecycleSource $optional)) {
+            if ($f.Command) {
+                Add-Result 'FEATURE_LIFECYCLE' $f.Name $f.Status $f.Message '' -Recommendation $f.Text -Kind $f.Kind -Source 'Microsoft: features removed or no longer developed' -Command $f.Command -CommandKind 'Change' -Link $f.Link -LinkTitle ('Microsoft: ' + $f.Name)
+            } else {
+                Add-Result 'FEATURE_LIFECYCLE' $f.Name $f.Status $f.Message '' -Recommendation $f.Text -Kind $f.Kind -Source 'Microsoft: features removed or no longer developed'
+            }
+        }
+    }
+    # The list is short on purpose: only what Microsoft documents and this
+    # script can recognise. Setup's own scan is the fuller answer (#464).
+    $coverage = 'This check knows ' + @($script:FeatureLifecycle | ForEach-Object { $_.Feature } | Sort-Object -Unique).Count + ' roles and features that Microsoft removed or stopped developing between Windows Server 2016 and ' + (Get-ReleaseDisplayName $TargetServerVersion) + '. It is not a complete list.'
+    if ($TargetMediaPath) {
+        Add-Result 'FEATURE_LIFECYCLE' 'Coverage' 'INFO' 'Known removed and deprecated features checked' $coverage -Recommendation 'The row SetupCompatibilityScan holds what Windows Setup itself says about this server; it is the more reliable of the two.' -Source 'Script table'
+    } else {
+        Add-Result 'FEATURE_LIFECYCLE' 'Coverage' 'INFO' 'Known removed and deprecated features checked' $coverage -Recommendation ('For a more reliable answer, run the Pre assessment again with -TargetMediaPath set to the ' + (Get-ReleaseDisplayName $TargetServerVersion) + ' installation media: Windows Setup then checks the server with Microsoft''s own rules, without changing it, and names what blocks the upgrade.') -Source 'Script table'
     }
     $browser = @($script:Data.Services | Where-Object { $_.Name -eq 'Browser' -and $_.State -eq 'Running' })
     if ($browser.Count -gt 0) {

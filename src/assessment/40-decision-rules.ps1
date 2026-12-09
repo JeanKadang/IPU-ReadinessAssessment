@@ -13,8 +13,9 @@ $script:FactSources = [ordered]@{
     ReleaseEndOfSupport    = @{ Verified = '2026-11-10'; Source = 'https://learn.microsoft.com/en-us/lifecycle/products/windows-server-2025' }
     # IntermediateUpgradePaths (#276): the 2012 and 2012 R2 upgrade option tables (2008 SP2 and 2008 R2 SP1 to 2012; 2008 R2 SP1 and 2012 to 2012 R2) and the Azure in-place upgrade page (2016 from 2012 or 2012 R2). 2008 and 2008 R2 end dates: learn.microsoft.com/en-us/lifecycle/products/windows-server-2008-r2.
     IntermediateUpgradePaths = @{ Verified = '2026-11-10'; Source = 'https://learn.microsoft.com/en-us/azure/virtual-machines/windows-in-place-upgrade' }
-    # FeatureLifecycle: the page has one tab per release. SMTP Server, the IIS 6 console and PowerShell 2.0 are removed on the 2025 tab only; the 2022 tab removes iSNS and nothing else (#187). A row lists only the targets whose tab names it (#232).
-    FeatureLifecycle       = @{ Verified = '2026-10-29'; Source = 'https://learn.microsoft.com/en-us/windows-server/get-started/removed-deprecated-features-windows-server-2025' }
+    # FeatureLifecycle: the page has one tab per release. SMTP Server, the IIS 6 console and PowerShell 2.0 are removed on the 2025 tab only; the 2022 tab removes iSNS and nothing else (#187). A row names the release whose tab lists it (#232, #464).
+    # 2016 rows (#464): Identity Management for UNIX (removed in 2016; Setup blocks the upgrade; DISM names adminui, nis, psync) - learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-server-2012-r2-and-2012/cc731178(v=ws.11). NAP, HRA and HCAP not available in 2016 - learn.microsoft.com/en-us/archive/blogs/wsnetdoc/download-the-new-network-policy-server-nps-technical-reference-for-windows-server-2016. Essentials Experience role removed in 2019 - learn.microsoft.com/en-us/windows-server-essentials/get-started/what-s-new-19.
+    FeatureLifecycle       = @{ Verified = '2026-12-09'; Source = 'https://learn.microsoft.com/en-us/windows-server/get-started/removed-deprecated-features-windows-server' }
     PerUserServices        = @{ Verified = '2026-10-23'; Source = 'https://learn.microsoft.com/en-us/windows/application-management/per-user-services-in-windows' }
     # VMwareToolsMinimum: Broadcom's guest OS compatibility table for 2019 and 2022 (#253); 2025 keeps 12.5.0, the first release with drivers certified for it (Broadcom blog, 2024-11-07).
     VMwareToolsMinimum     = @{ Verified = '2026-10-29'; Source = 'https://knowledge.broadcom.com/external/article/313371/vmware-tools-compatibility-with-guest-op' }
@@ -864,21 +865,78 @@ function Get-VMwareToolsDecision {
     return [pscustomobject]@{ Status='OK'; Text=('VMware Tools ' + $clean + '. Update to the latest release before IPU, as Broadcom recommends.') }
 }
 
-function Get-FeatureLifecycleFinding {
-    param([string[]]$InstalledFeatures, [string]$Target)
-    $out = @()
+function Get-FeatureLifecycleDismName {
+    # Pure (#464): the DISM optional features worth reading for this upgrade -
+    # those of the rows whose removal the upgrade crosses. Empty means the
+    # check does not need to ask DISM at all.
+    param([string]$Source, [string]$Target)
+    $si = $script:ReleaseOrder.IndexOf($Source); $ti = $script:ReleaseOrder.IndexOf($Target)
+    $names = @()
     foreach ($f in $script:FeatureLifecycle) {
-        if ($f.Targets -notcontains $Target) { continue }
-        if ($InstalledFeatures -notcontains $f.Feature) { continue }
-        if ($f.State -eq 'Removed') {
-            $out += [pscustomobject]@{ Status='ACTION'; Kind='Finding'; Feature=$f.Feature; Name=$f.Name
-                Text=($f.Name + ' is removed in ' + (Get-ReleaseDisplayName $Target) + '. Find out what uses it and plan a replacement before IPU; it will not be available afterwards.') }
-        } else {
-            $out += [pscustomobject]@{ Status='WARNING'; Kind='Observation'; Feature=$f.Feature; Name=$f.Name
-                Text=($f.Name + ' is no longer developed by Microsoft. It still works after IPU; plan a replacement.') }
-        }
+        if (-not $f.Dism) { continue }
+        $ri = $script:ReleaseOrder.IndexOf($f.Release)
+        if ($ri -le $ti -and $si -lt $ri) { $names += @($f.Dism) }
+    }
+    return ,@($names | Sort-Object -Unique)
+}
+
+function ConvertFrom-DismFeatureTable {
+    # Pure (#464): the enabled feature names in the output of
+    # "dism /online /english /get-features /format:table".
+    param([string[]]$Lines)
+    $out = @()
+    foreach ($line in @($Lines)) {
+        if ([string]$line -match '^\s*([^|]+?)\s*\|\s*(Enabled|Enable Pending)\s*$') { $out += $Matches[1] }
     }
     return ,$out
+}
+
+function Get-FeatureLifecycleFinding {
+    # Pure. Source is the release the server runs, Target the release it is
+    # upgraded to. A removal applies when the upgrade crosses the release that
+    # removed the feature: source older, target the same or newer (#464; an
+    # upgrade from 2012 R2 to 2019 crosses the 2016 removals). An unknown
+    # source counts as older than every release. A feature that is no longer
+    # developed stays so in every later release, until one removes it.
+    # OptionalFeatures: enabled DISM optional features, for the rows that name one.
+    param([string[]]$InstalledFeatures, [string]$Target, [string]$Source = '', [string[]]$OptionalFeatures = @())
+    $out = @()
+    $si = $script:ReleaseOrder.IndexOf($Source); $ti = $script:ReleaseOrder.IndexOf($Target)
+    $present = @{}
+    foreach ($f in $script:FeatureLifecycle) {
+        if ($script:ReleaseOrder.IndexOf($f.Release) -gt $ti) { continue }
+        $how = ''
+        if ($InstalledFeatures -contains $f.Feature) { $how = 'Feature ' + $f.Feature + ' is installed' }
+        else {
+            $dism = @(@($f.Dism) | Where-Object { $_ -and $OptionalFeatures -contains $_ })
+            if ($dism.Count -gt 0) { $how = 'DISM optional feature ' + ($dism -join ', ') + ' is enabled' }
+        }
+        if ($how) { $present[$f.Feature + '|' + $f.State] = [pscustomobject]@{ Row = $f; How = $how } }
+    }
+    $removed = @{}
+    foreach ($p in $present.Values) {
+        $f = $p.Row
+        if ($f.State -eq 'Deprecated') { continue }
+        if ($si -ge $script:ReleaseOrder.IndexOf($f.Release)) { continue }
+        $removed[$f.Feature] = $true
+        $where = 'removed in ' + (Get-ReleaseDisplayName $f.Release)
+        if ($f.Release -ne $Target) { $where += ', which this upgrade to ' + (Get-ReleaseDisplayName $Target) + ' passes' }
+        if ($f.State -eq 'BlocksSetup') {
+            $text = $f.Name + ' is ' + $where + ', and Windows Setup refuses to upgrade while it is installed. Remove it before IPU.'
+            if ($f.Note) { $text += ' ' + $f.Note }
+            $out += [pscustomobject]@{ Status='BLOCKER'; Kind='Finding'; Feature=$f.Feature; Name=$f.Name; Release=$f.Release; Message=$p.How; Text=$text; Command=$(if ($f.CommandId) { (Get-RecommendationCommand $f.CommandId).Command } else { '' }); Link=[string]$f.Link }
+        } else {
+            $out += [pscustomobject]@{ Status='ACTION'; Kind='Finding'; Feature=$f.Feature; Name=$f.Name; Release=$f.Release; Message=$p.How; Command=''; Link=''
+                Text=($f.Name + ' is ' + $where + '. Find out what uses it and plan a replacement before IPU; it will not be available afterwards.') }
+        }
+    }
+    foreach ($p in $present.Values) {
+        $f = $p.Row
+        if ($f.State -ne 'Deprecated' -or $removed.ContainsKey($f.Feature)) { continue }
+        $out += [pscustomobject]@{ Status='WARNING'; Kind='Observation'; Feature=$f.Feature; Name=$f.Name; Release=$f.Release; Message=$p.How; Command=''; Link=''
+            Text=($f.Name + ' is no longer developed by Microsoft (since ' + (Get-ReleaseDisplayName $f.Release) + '). It still works after IPU; plan a replacement.') }
+    }
+    return ,@($out | Sort-Object @{ Expression = { @('BLOCKER','ACTION','WARNING').IndexOf($_.Status) } }, Name)
 }
 
 function Get-CompatScanDecision {
@@ -973,7 +1031,7 @@ $script:PostModeRules = @(
     @{ Area = '^FILE_SHARES$';        Item = '^FileShares$';                                Status = @('WARNING');          To = 'INFO'; Text = 'Shares lost in the upgrade are listed in the post-upgrade comparison. Test access from a client with the share owners.' }
     @{ Area = '^ACCESS$';             Item = '^DomainMembership$';                          Status = @('WARNING');          To = 'INFO'; Text = '' }
     @{ Area = '^PLATFORM$';           Item = '^(PhysicalOrVirtual|CloudProvider)$';         Status = @('MANUAL');           To = 'INFO'; Rec = '^(Validate model|Microsoft defers)'; Text = '' }
-    @{ Area = '^FEATURE_LIFECYCLE$';  Item = '.';                                           Status = @('WARNING','ACTION'); To = 'INFO' }
+    @{ Area = '^FEATURE_LIFECYCLE$';  Item = '.';                                           Status = @('WARNING','ACTION','BLOCKER'); To = 'INFO' }
     @{ Area = '^DRIVERS$';            Item = '^UnsignedDrivers$';                           Status = @('WARNING');          To = '';     Text = 'Unsigned drivers may not load on the new release. Check in Device Manager that every device works.' }
     @{ Area = '^GROUP_POLICY$';       Item = '^GPO: ';                                      Status = @('WARNING');          To = '';     Rec = 'before the change'; Text = 'The server now reports the new release. Check that this WMI filter matches (or excludes) it as intended. A GPO that stopped applying is listed in the post-upgrade comparison.' }
     @{ Area = '^WINDOWS_HEALTH$';     Item = '^LatestUpdate$';                              Status = @('WARNING','MANUAL'); To = '';     Rec = 'before IPU'; Text = 'Install the latest cumulative update.' }
@@ -1808,6 +1866,9 @@ function Get-RecommendationCommand {
         'FolderAcl'     { return [pscustomobject]@{ Kind = 'Change'; Command = ('icacls "' + $Values.Path + '" /inheritance:r /grant:r *S-1-5-18:(OI)(CI)F *S-1-5-32-544:(OI)(CI)F') } }
         'EnableNla'     { return [pscustomobject]@{ Kind = 'Change'; Command = 'Get-CimInstance -Namespace root\cimv2\TerminalServices -ClassName Win32_TSGeneralSetting -Filter "TerminalName=''RDP-tcp''" | Invoke-CimMethod -MethodName SetUserAuthenticationRequired -Arguments @{ UserAuthenticationRequired = 1 }' } }
         'LbfoTeams'     { return [pscustomobject]@{ Kind = 'Check'; Command = 'Get-NetLbfoTeam | Format-List Name, Status, TeamingMode, LoadBalancingAlgorithm, Members' } }
+        # Identity Management for UNIX (#464): Microsoft's own removal command; adminui takes Server for NIS and Password Synchronization with it.
+        'RemoveIdmu'    { return [pscustomobject]@{ Kind = 'Change'; Command = 'Dism.exe /online /disable-feature /featurename:adminui' } }
+        'DismFeatures'  { return [pscustomobject]@{ Kind = 'Check'; Command = 'dism.exe /online /english /get-features /format:table' } }
         'SetupNoRecoveryPartition' { return [pscustomobject]@{ Kind = 'Change'; Command = 'setup.exe /ResizeRecoveryPartition Disable' } }
         'RemoveRecoveryPartition' {
             # Run line by line; the diskpart lines go inside diskpart (#161).

@@ -249,6 +249,24 @@ mindmap
 Detection of products is data-driven (a table of names, services and filter drivers near the top of the script),
 so when a vendor renames a product you edit the table, not the logic.
 
+### Removed and deprecated features
+
+The rows under **Removed/deprecated features** compare the installed roles and features with what Microsoft
+removed or stopped developing, for the target release and for every release the upgrade passes on the way.
+An upgrade from Windows Server 2012 R2 to 2019 passes 2016, so what 2016 removed counts too.
+
+| Status | Meaning |
+|---|---|
+| `BLOCKER` | The feature is removed, and Windows Setup refuses to upgrade while it is installed. Today this is Identity Management for UNIX (Server for NIS, Password Synchronization and their tools; removed in Windows Server 2016). The row shows Microsoft's removal command. Find out who uses it first; it usually sits on domain controllers. |
+| `ACTION` | The feature is removed. Setup upgrades the server, but the feature is gone afterwards. |
+| `WARNING` (observation) | Microsoft no longer develops the feature. It still works after the upgrade. |
+| `MANUAL` | The DISM optional features could not be read. Check them by hand with the command in the row. |
+
+The list holds only features that Microsoft documents as removed or deprecated and that the script can
+recognise by name. It is not complete; the row `Coverage` says so in every report. Windows Setup knows more:
+run the Pre assessment with `-TargetMediaPath` and read the row `SetupCompatibilityScan`. Setup then checks
+the server with its own rules, without changing it, and names what blocks the upgrade.
+
 ### IIS configuration copy
 
 When IIS is installed, the assessment script copies the files in `%windir%\System32\inetsrv\config` (`applicationHost.config`,

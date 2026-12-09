@@ -135,8 +135,13 @@ Describe 'Get-FeatureLifecycleFinding' {
         (Get-FeatureLifecycleFinding @('SMTP-Server') '2022').Count | Should -Be 0
     }
     It 'the IIS 6 console and PowerShell 2.0 are not flagged for a 2022 target either (#187)' {
-        (Get-FeatureLifecycleFinding @('Web-Lgcy-Mgmt-Console','PowerShell-V2') '2022').Count | Should -Be 0
-        (Get-FeatureLifecycleFinding @('Web-Lgcy-Mgmt-Console','PowerShell-V2') '2025').Count | Should -Be 2
+        # The console is no longer developed since 2019, so a 2022 target gets an observation (#464); nothing is removed there.
+        $r22 = Get-FeatureLifecycleFinding @('Web-Lgcy-Mgmt-Console','PowerShell-V2') '2022'
+        $r22.Count | Should -Be 1
+        $r22[0].Kind | Should -Be 'Observation'
+        $r25 = Get-FeatureLifecycleFinding @('Web-Lgcy-Mgmt-Console','PowerShell-V2') '2025'
+        $r25.Count | Should -Be 2
+        @($r25 | Where-Object { $_.Status -eq 'ACTION' }).Count | Should -Be 2
     }
     It 'deprecated features are observations' {
         $f = Get-FeatureLifecycleFinding @('NLB') '2025'
@@ -644,7 +649,87 @@ Describe 'Target Windows Server 2019 (#332)' {
         ($r | Where-Object { $_.Feature -eq 'Web-Metabase' }).Status | Should -Be 'WARNING'
         $r22 = Get-FeatureLifecycleFinding @('ISNS') '2022'
         ($r22 | Where-Object { $_.Feature -eq 'ISNS' }).Status | Should -Be 'ACTION'
-        $r25 = Get-FeatureLifecycleFinding @('Web-Digest-Auth', 'Print-Scan-Server') '2025'
-        @($r25).Count | Should -Be 0
+        @($r22).Count | Should -Be 1
+    }
+    Context 'a release the upgrade passes (#464)' {
+        It 'Identity Management for UNIX blocks 2012 R2 to 2019, with the command and the link' {
+            $r = Get-FeatureLifecycleFinding @('RSAT-NIS') '2019' '2012R2'
+            $r.Count | Should -Be 1
+            $r[0].Status | Should -Be 'BLOCKER'
+            $r[0].Kind | Should -Be 'Finding'
+            $r[0].Text | Should -Match 'removed in Windows Server 2016, which this upgrade to Windows Server 2019 passes'
+            $r[0].Text | Should -Match 'Windows Setup refuses'
+            $r[0].Command | Should -Match '^Dism\.exe /online /disable-feature /featurename:adminui$'
+            $r[0].Link | Should -Match '^https://learn\.microsoft\.com/'
+        }
+        It 'the same block on every later target, and on 2016 itself' {
+            foreach ($t in '2016', '2022', '2025') { (Get-FeatureLifecycleFinding @('RSAT-NIS') $t '2012R2')[0].Status | Should -Be 'BLOCKER' -Because $t }
+            (Get-FeatureLifecycleFinding @('RSAT-NIS') '2016' '2012R2')[0].Text | Should -Not -Match 'passes'
+        }
+        It 'a DISM optional feature alone is enough, in any casing' {
+            $r = Get-FeatureLifecycleFinding @() '2019' '2012R2' @('NIS', 'TelnetClient')
+            $r.Count | Should -Be 1
+            $r[0].Status | Should -Be 'BLOCKER'
+            $r[0].Message | Should -Be 'DISM optional feature nis is enabled'
+        }
+        It 'a source that already has the removal behind it is not flagged' {
+            (Get-FeatureLifecycleFinding @('RSAT-NIS', 'NPAS-Health') '2022' '2016').Count | Should -Be 0
+            (Get-FeatureLifecycleFinding @('Print-Scan-Server') '2025' '2019').Count | Should -Be 0
+        }
+        It 'a feature removed in a skipped release is an ACTION: 2016 to 2025 passes 2019 and 2022' {
+            $r = Get-FeatureLifecycleFinding @('Print-Scan-Server', 'ISNS', 'ServerEssentialsRole') '2025' '2016'
+            $r.Count | Should -Be 3
+            @($r | Where-Object { $_.Status -eq 'ACTION' }).Count | Should -Be 3
+            ($r | Where-Object { $_.Feature -eq 'ISNS' }).Text | Should -Match 'removed in Windows Server 2022, which this upgrade to Windows Server 2025 passes'
+        }
+        It 'Network Access Protection role services are removed when 2016 is crossed' {
+            $r = Get-FeatureLifecycleFinding @('NPAS-Health', 'NPAS-Host-Cred', 'NPAS-Policy-Server') '2019' '2012R2'
+            $r.Count | Should -Be 2
+            @($r | Where-Object { $_.Status -eq 'ACTION' }).Count | Should -Be 2
+        }
+        It 'no longer developed carries forward to later targets, until a release removes it' {
+            $r = Get-FeatureLifecycleFinding @('Web-Digest-Auth', 'WINS', 'Web-Lgcy-Mgmt-Console') '2022' '2016'
+            $r.Count | Should -Be 3
+            @($r | Where-Object { $_.Kind -eq 'Observation' }).Count | Should -Be 3
+            ($r | Where-Object { $_.Feature -eq 'WINS' }).Text | Should -Match 'since Windows Server 2022'
+            $r25 = Get-FeatureLifecycleFinding @('Web-Lgcy-Mgmt-Console') '2025' '2022'
+            $r25.Count | Should -Be 1
+            $r25[0].Status | Should -Be 'ACTION'
+        }
+        It 'an unknown source counts as older than every release' {
+            (Get-FeatureLifecycleFinding @('RSAT-NIS') '2019')[0].Status | Should -Be 'BLOCKER'
+            (Get-FeatureLifecycleFinding @('RSAT-NIS') '2019' 'Unknown')[0].Status | Should -Be 'BLOCKER'
+        }
+        It 'blockers first, then actions, then observations' {
+            $r = Get-FeatureLifecycleFinding @('WINS', 'Print-Scan-Server', 'RSAT-NIS') '2022' '2012R2'
+            ($r | ForEach-Object { $_.Status }) -join ',' | Should -Be 'BLOCKER,ACTION,WARNING'
+        }
+        It 'every row names a known release and state, and a blocking row has a command and a link' {
+            foreach ($f in $script:FeatureLifecycle) {
+                $script:ReleaseOrder | Should -Contain $f.Release -Because $f.Feature
+                @('Removed', 'Deprecated', 'BlocksSetup') | Should -Contain $f.State -Because $f.Feature
+                $f.ContainsKey('Targets') | Should -BeFalse -Because $f.Feature
+                if ($f.State -eq 'BlocksSetup') { (Get-RecommendationCommand $f.CommandId).Kind | Should -Be 'Change'; $f.Link | Should -Match '^https://learn\.microsoft\.com/' }
+            }
+        }
+        It 'no removal command enables, installs or adds anything' {
+            foreach ($f in $script:FeatureLifecycle) { if ($f.CommandId) { (Get-RecommendationCommand $f.CommandId).Command | Should -Not -Match 'enable-feature|Install-|Add-' } }
+        }
+    }
+    Context 'Get-FeatureLifecycleDismName' {
+        It 'names the DISM features only when the upgrade crosses their removal' {
+            (Get-FeatureLifecycleDismName '2012R2' '2019') -join ',' | Should -Be 'adminui,nis,psync'
+            (Get-FeatureLifecycleDismName '' '2016').Count | Should -Be 3
+            (Get-FeatureLifecycleDismName '2016' '2025').Count | Should -Be 0
+            (Get-FeatureLifecycleDismName '2019' '2022').Count | Should -Be 0
+        }
+    }
+    Context 'ConvertFrom-DismFeatureTable' {
+        It 'returns the enabled features of the dism table' {
+            $lines = @('Deployment Image Servicing and Management tool', '', '------------------------------------------- | --------', 'Feature Name                                | State', '------------------------------------------- | --------',
+                'NetFx3                                      | Disabled', 'nis                                         | Enabled', 'psync                                       | Enable Pending', 'TelnetClient                                | Disabled with Payload Removed', '', 'The operation completed successfully.')
+            (ConvertFrom-DismFeatureTable $lines) -join ',' | Should -Be 'nis,psync'
+        }
+        It 'no lines, no features' { (ConvertFrom-DismFeatureTable @()).Count | Should -Be 0 }
     }
 }
