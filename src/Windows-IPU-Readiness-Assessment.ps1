@@ -478,7 +478,7 @@ $script:FeatureLifecycle = @(
     @{ Feature='RSAT-NIS';                 Name='Identity Management for UNIX';    State='BlocksSetup'; Release='2016'; Dism=@('adminui','nis','psync')
        CommandId='RemoveIdmu'
        Note='Server for NIS and Password Synchronization are part of it and usually live on domain controllers. Find out who still uses NIS or password synchronisation before removing it; the uninstall needs a restart.'
-       Link='https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-server-2012-r2-and-2012/cc731178(v=ws.11)' }
+       Link='https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-server-2008-r2-and-2008/cc731178(v=ws.11)' }
     @{ Feature='NPAS-Health';              Name='Health Registration Authority (Network Access Protection)'; State='Removed'; Release='2016' }
     @{ Feature='NPAS-Host-Cred';           Name='Host Credential Authorization Protocol (Network Access Protection)'; State='Removed'; Release='2016' }
     # Windows Server 2019 (#332).
@@ -2338,7 +2338,7 @@ $script:FactSources = [ordered]@{
     # IntermediateUpgradePaths (#276): the 2012 and 2012 R2 upgrade option tables (2008 SP2 and 2008 R2 SP1 to 2012; 2008 R2 SP1 and 2012 to 2012 R2) and the Azure in-place upgrade page (2016 from 2012 or 2012 R2). 2008 and 2008 R2 end dates: learn.microsoft.com/en-us/lifecycle/products/windows-server-2008-r2.
     IntermediateUpgradePaths = @{ Verified = '2026-11-10'; Source = 'https://learn.microsoft.com/en-us/azure/virtual-machines/windows-in-place-upgrade' }
     # FeatureLifecycle: the page has one tab per release. SMTP Server, the IIS 6 console and PowerShell 2.0 are removed on the 2025 tab only; the 2022 tab removes iSNS and nothing else (#187). A row names the release whose tab lists it (#232, #464).
-    # 2016 rows (#464): Identity Management for UNIX (removed in 2016; Setup blocks the upgrade; DISM names adminui, nis, psync) - learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-server-2012-r2-and-2012/cc731178(v=ws.11). NAP, HRA and HCAP not available in 2016 - learn.microsoft.com/en-us/archive/blogs/wsnetdoc/download-the-new-network-policy-server-nps-technical-reference-for-windows-server-2016. Essentials Experience role removed in 2019 - learn.microsoft.com/en-us/windows-server-essentials/get-started/what-s-new-19.
+    # 2016 rows (#464): Identity Management for UNIX (removed in 2016; Setup blocks the upgrade; DISM names adminui, nis, psync) - learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-server-2008-r2-and-2008/cc731178(v=ws.11). NAP, HRA and HCAP not available in 2016 - learn.microsoft.com/en-us/archive/blogs/wsnetdoc/download-the-new-network-policy-server-nps-technical-reference-for-windows-server-2016. Essentials Experience role removed in 2019 - learn.microsoft.com/en-us/windows-server-essentials/get-started/what-s-new-19.
     FeatureLifecycle       = @{ Verified = '2026-12-09'; Source = 'https://learn.microsoft.com/en-us/windows-server/get-started/removed-deprecated-features-windows-server' }
     PerUserServices        = @{ Verified = '2026-10-23'; Source = 'https://learn.microsoft.com/en-us/windows/application-management/per-user-services-in-windows' }
     # VMwareToolsMinimum: Broadcom's guest OS compatibility table for 2019 and 2022 (#253); 2025 keeps 12.5.0, the first release with drivers certified for it (Broadcom blog, 2024-11-07).

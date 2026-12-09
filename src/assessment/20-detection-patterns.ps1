@@ -134,7 +134,7 @@ $script:FeatureLifecycle = @(
     @{ Feature='RSAT-NIS';                 Name='Identity Management for UNIX';    State='BlocksSetup'; Release='2016'; Dism=@('adminui','nis','psync')
        CommandId='RemoveIdmu'
        Note='Server for NIS and Password Synchronization are part of it and usually live on domain controllers. Find out who still uses NIS or password synchronisation before removing it; the uninstall needs a restart.'
-       Link='https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-server-2012-r2-and-2012/cc731178(v=ws.11)' }
+       Link='https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-server-2008-r2-and-2008/cc731178(v=ws.11)' }
     @{ Feature='NPAS-Health';              Name='Health Registration Authority (Network Access Protection)'; State='Removed'; Release='2016' }
     @{ Feature='NPAS-Host-Cred';           Name='Host Credential Authorization Protocol (Network Access Protection)'; State='Removed'; Release='2016' }
     # Windows Server 2019 (#332).
