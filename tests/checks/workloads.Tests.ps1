@@ -275,7 +275,7 @@ Describe 'Checks on a fake server: workloads' -Skip:($env:OS -ne 'Windows_NT') {
             $null = Invoke-TestCheck 'workloads'
             $r = (Get-Row 'FEATURE_LIFECYCLE' 'Identity Management for UNIX')[0]
             $r.Status | Should -Be 'BLOCKER'
-            $r.Message | Should -Match 'DISM optional feature nis'
+            $r.Value | Should -Match 'DISM optional feature nis'
             $r.Command | Should -Match 'disable-feature /featurename:adminui'
             $r.CommandKind | Should -Be 'Change'
             (Get-Row 'FEATURE_LIFECYCLE' 'Coverage')[0].Recommendation | Should -Match '-TargetMediaPath'
