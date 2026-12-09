@@ -350,6 +350,12 @@ Describe 'Commands and links with recommendations (#79)' {
             @($errors).Count | Should -Be 0 -Because $id
         }
     }
+    It 'the Identity Management for UNIX removal and the DISM feature list (#464)' {
+        $c = Get-RecommendationCommand 'RemoveIdmu'
+        "$($c.Kind)|$($c.Command)" | Should -Be 'Change|Dism.exe /online /disable-feature /featurename:adminui'
+        $c = Get-RecommendationCommand 'DismFeatures'
+        "$($c.Kind)|$($c.Command)" | Should -Be 'Check|dism.exe /online /english /get-features /format:table'
+    }
     It 'an unknown command id throws' {
         { Get-RecommendationCommand 'Nope' } | Should -Throw '*Unknown recommendation command*'
     }

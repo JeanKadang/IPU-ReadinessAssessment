@@ -85,6 +85,7 @@ check workloads Completed
   ROLES | FileAndStorage-Services | INFO | Evidence
   ROLES | FS-FileServer | INFO | Evidence
   WORKLOAD | File Server | WARNING | Finding
+  FEATURE_LIFECYCLE | Coverage | INFO | Evidence
   APPLICATIONS | SA Agent | INFO | Evidence
   APPLICATIONS | Universal Discovery Agent (x86) | INFO | Evidence
   APPLICATIONS | Operations-agent | INFO | Evidence

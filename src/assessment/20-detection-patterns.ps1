@@ -117,28 +117,46 @@ $script:DotNetFrameworkReleases = @(
 )
 
 # Windows features removed or no longer developed, per Microsoft's
-# "Features removed or no longer developed" pages for the target release.
-# Removed  -> ACTION (Setup drops the feature; the dependent workload breaks).
-# Deprecated -> Observation (still works, plan a replacement).
+# "Features removed or no longer developed" pages. Release is the release
+# that removed the feature or stopped developing it (#464): an upgrade that
+# skips a release still crosses it, so a row applies when the target is that
+# release or a later one, and a removal only when the source is older.
+# Removed     -> ACTION (Setup drops the feature; the dependent workload breaks).
+# BlocksSetup -> BLOCKER (removed, and Windows Setup refuses to upgrade while
+#                it is installed). Dism names the DISM optional features that
+#                Get-WindowsFeature does not list. CommandId is the
+#                Get-RecommendationCommand entry that removes it.
+# Deprecated  -> Observation (still works, plan a replacement).
+# A row needs a Microsoft source; anything not verified stays out.
 # Verified: see $script:FactSources.FeatureLifecycle (section 4).
 $script:FeatureLifecycle = @(
-    @{ Feature='SMTP-Server';              Name='SMTP Server';                     State='Removed';    Targets=@('2025') }
-    @{ Feature='Web-Lgcy-Mgmt-Console';    Name='IIS 6 Management Console';        State='Removed';    Targets=@('2025') }
-    @{ Feature='PowerShell-V2';            Name='Windows PowerShell 2.0 engine';   State='Removed';    Targets=@('2025') }
-    @{ Feature='WebDAV-Redirector';        Name='WebDAV Redirector';               State='Deprecated'; Targets=@('2025') }
-    @{ Feature='NLB';                      Name='Network Load Balancing';          State='Deprecated'; Targets=@('2025') }
-    @{ Feature='Windows-Internal-Database';Name='Windows Internal Database (WID)'; State='Deprecated'; Targets=@('2025') }
-    @{ Feature='UpdateServices';           Name='WSUS';                            State='Deprecated'; Targets=@('2025') }
-    @{ Feature='ISNS';                     Name='iSNS Server service';             State='Removed';    Targets=@('2022','2025') }
-    @{ Feature='WINS';                     Name='Windows Internet Name Service (WINS)'; State='Deprecated'; Targets=@('2022') }
-    # Windows Server 2019 tab (#332).
-    @{ Feature='Print-Scan-Server';        Name='Business Scanning (Distributed Scan Management)'; State='Removed'; Targets=@('2019') }
-    @{ Feature='ISNS';                     Name='iSNS Server service';             State='Deprecated'; Targets=@('2019') }
-    @{ Feature='Web-Metabase';             Name='IIS 6 Metabase Compatibility';    State='Deprecated'; Targets=@('2019') }
-    @{ Feature='Web-Lgcy-Mgmt-Console';    Name='IIS 6 Management Console';        State='Deprecated'; Targets=@('2019') }
-    @{ Feature='Web-Lgcy-Scripting';       Name='IIS 6 Scripting Tools';           State='Deprecated'; Targets=@('2019') }
-    @{ Feature='Web-WMI';                  Name='IIS 6 WMI Compatibility';         State='Deprecated'; Targets=@('2019') }
-    @{ Feature='Web-Digest-Auth';          Name='IIS Digest Authentication';       State='Deprecated'; Targets=@('2019') }
+    # Removed in Windows Server 2016 (deprecated in 2012 R2).
+    @{ Feature='RSAT-NIS';                 Name='Identity Management for UNIX';    State='BlocksSetup'; Release='2016'; Dism=@('adminui','nis','psync')
+       CommandId='RemoveIdmu'
+       Note='Server for NIS and Password Synchronization are part of it and usually live on domain controllers. Find out who still uses NIS or password synchronisation before removing it; the uninstall needs a restart.'
+       Link='https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-server-2008-r2-and-2008/cc731178(v=ws.11)' }
+    @{ Feature='NPAS-Health';              Name='Health Registration Authority (Network Access Protection)'; State='Removed'; Release='2016' }
+    @{ Feature='NPAS-Host-Cred';           Name='Host Credential Authorization Protocol (Network Access Protection)'; State='Removed'; Release='2016' }
+    # Windows Server 2019 (#332).
+    @{ Feature='Print-Scan-Server';        Name='Business Scanning (Distributed Scan Management)'; State='Removed'; Release='2019' }
+    @{ Feature='ServerEssentialsRole';     Name='Windows Server Essentials Experience'; State='Removed'; Release='2019' }
+    @{ Feature='ISNS';                     Name='iSNS Server service';             State='Deprecated'; Release='2019' }
+    @{ Feature='Web-Metabase';             Name='IIS 6 Metabase Compatibility';    State='Deprecated'; Release='2019' }
+    @{ Feature='Web-Lgcy-Mgmt-Console';    Name='IIS 6 Management Console';        State='Deprecated'; Release='2019' }
+    @{ Feature='Web-Lgcy-Scripting';       Name='IIS 6 Scripting Tools';           State='Deprecated'; Release='2019' }
+    @{ Feature='Web-WMI';                  Name='IIS 6 WMI Compatibility';         State='Deprecated'; Release='2019' }
+    @{ Feature='Web-Digest-Auth';          Name='IIS Digest Authentication';       State='Deprecated'; Release='2019' }
+    # Windows Server 2022.
+    @{ Feature='ISNS';                     Name='iSNS Server service';             State='Removed';    Release='2022' }
+    @{ Feature='WINS';                     Name='Windows Internet Name Service (WINS)'; State='Deprecated'; Release='2022' }
+    # Windows Server 2025.
+    @{ Feature='SMTP-Server';              Name='SMTP Server';                     State='Removed';    Release='2025' }
+    @{ Feature='Web-Lgcy-Mgmt-Console';    Name='IIS 6 Management Console';        State='Removed';    Release='2025' }
+    @{ Feature='PowerShell-V2';            Name='Windows PowerShell 2.0 engine';   State='Removed';    Release='2025' }
+    @{ Feature='WebDAV-Redirector';        Name='WebDAV Redirector';               State='Deprecated'; Release='2025' }
+    @{ Feature='NLB';                      Name='Network Load Balancing';          State='Deprecated'; Release='2025' }
+    @{ Feature='Windows-Internal-Database';Name='Windows Internal Database (WID)'; State='Deprecated'; Release='2025' }
+    @{ Feature='UpdateServices';           Name='WSUS';                            State='Deprecated'; Release='2025' }
 )
 
 

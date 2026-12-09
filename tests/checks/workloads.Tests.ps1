@@ -268,6 +268,46 @@ Describe 'Checks on a fake server: workloads' -Skip:($env:OS -ne 'Windows_NT') {
             (Get-Row 'ROLES' 'FS-FileServer').Count | Should -Be 1
             (Get-Row 'APPLICATIONS' 'SA Agent').Count | Should -Be 1
         }
+        It 'Identity Management for UNIX on a 2012 R2 server blocks the upgrade (#464)' {
+            $script:Fake.OptionalFeatures['nis'] = $true
+            Reset-FakeServerKeep
+            $script:Data.SourceRelease = '2012R2'
+            $null = Invoke-TestCheck 'workloads'
+            $r = (Get-Row 'FEATURE_LIFECYCLE' 'Identity Management for UNIX')[0]
+            $r.Status | Should -Be 'BLOCKER'
+            $r.Value | Should -Match 'DISM optional feature nis'
+            $r.Command | Should -Match 'disable-feature /featurename:adminui'
+            $r.CommandKind | Should -Be 'Change'
+            (Get-Row 'FEATURE_LIFECYCLE' 'Coverage')[0].Recommendation | Should -Match '-TargetMediaPath'
+        }
+        It 'optional features that cannot be read are MANUAL, not clean (#464)' {
+            $script:Fake.OptionalFeaturesThrow = $true
+            Reset-FakeServerKeep
+            $script:Data.SourceRelease = '2012R2'
+            $null = Invoke-TestCheck 'workloads'
+            $r = (Get-Row 'FEATURE_LIFECYCLE' 'OptionalFeatureInventory')[0]
+            $r.Status | Should -Be 'MANUAL'
+            $r.Recommendation | Should -Match 'adminui, nis, psync'
+        }
+        It 'without the cmdlet the check asks dism.exe, read-only (#464)' {
+            $script:Fake.MissingCommands += 'Get-WindowsOptionalFeature'
+            $script:Fake.Native['dism.exe'] = @{ ExitCode = 0; Output = "Feature Name | State`r`npsync        | Enabled`r`nNetFx3       | Disabled" }
+            Reset-FakeServerKeep
+            $script:Data.SourceRelease = '2012R2'
+            $null = Invoke-TestCheck 'workloads'
+            (Get-Row 'FEATURE_LIFECYCLE' 'Identity Management for UNIX')[0].Status | Should -Be 'BLOCKER'
+            $call = @($script:Fake.NativeCalls | Where-Object { $_.Exe -eq 'dism.exe' })[0]
+            $call.Args | Should -Contain '/Get-Features'
+            ($call.Args -join ' ') | Should -Not -Match 'able-feature'
+        }
+        It 'a 2016 server is not asked for its DISM features: nothing on the list applies (#464)' {
+            $script:Fake.OptionalFeaturesThrow = $true
+            Reset-FakeServerKeep
+            $script:Data.SourceRelease = '2016'
+            $null = Invoke-TestCheck 'workloads'
+            (Get-Row 'FEATURE_LIFECYCLE' 'OptionalFeatureInventory').Count | Should -Be 0
+            (Get-Row 'FEATURE_LIFECYCLE' 'Coverage').Count | Should -Be 1
+        }
         It 'a VDI host is a BLOCKER under the site policy, a WARNING without it (#376)' {
             $script:Fake.Apps += [pscustomobject]@{ Name = 'Citrix Virtual Delivery Agent 2402 LTSR'; Version = '2402.0.0'; Publisher = 'Citrix Systems, Inc.'; InstallDate = '' }
             Reset-FakeServerKeep
