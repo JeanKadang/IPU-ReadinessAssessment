@@ -639,7 +639,7 @@ function Invoke-RedactExisting {
             while (Test-Path -LiteralPath ($base + '.json')) { $base = $first + '-' + $n; $n++ }
             $red = Protect-ReportObject $obj $ctx
             $red | Add-Member -NotePropertyName Redacted -NotePropertyValue $true -Force
-            [IO.File]::WriteAllText($base + '.json', ($red | ConvertTo-Json -Depth 6), (New-Object System.Text.UTF8Encoding($false)))
+            [IO.File]::WriteAllText($base + '.json', (ConvertTo-ReportJson $red), (New-Object System.Text.UTF8Encoding($false)))
             $html = [IO.Path]::ChangeExtension($jf.FullName, '.html')
             $note = ''; $written = '.json'
             if (Test-Path -LiteralPath $html) {
@@ -712,6 +712,20 @@ function Get-RedactionContext {
     return $script:RedactionContext
 }
 
+function ConvertTo-ReportJson {
+    # The result as JSON text (#467). Windows PowerShell 3.0 and 4.0 fail in
+    # the step that indents the output when a string value ends in a
+    # backslash (a drive root such as X:\): "The converted JSON string is in
+    # bad format". -Compress skips that step, so it is the fallback. The
+    # compact file reads the same. A second failure goes to the caller.
+    param([object]$Object, [int]$Depth = 6)
+    try { return (ConvertTo-Json -InputObject $Object -Depth $Depth) }
+    catch {
+        Write-AssessmentLog 'WARNING' 'JSON' ('Indented JSON failed (' + $_.Exception.Message + '); writing compact JSON instead.')
+        return (ConvertTo-Json -InputObject $Object -Depth $Depth -Compress)
+    }
+}
+
 function Write-AssessmentJson {
     param([object[]]$Results, [string]$Overall, [datetime]$Completed, [switch]$Partial)
     $obj = New-AssessmentJsonObject -Results $Results -Overall $Overall -Completed $Completed -Partial:$Partial
@@ -719,7 +733,7 @@ function Write-AssessmentJson {
         $obj = Protect-ReportObject $obj (Get-RedactionContext)
         $obj.Redacted = $true
     }
-    $json = $obj | ConvertTo-Json -Depth 6
+    $json = ConvertTo-ReportJson $obj
     # A Pre run writes the file the Post run compares against. Re-running Pre
     # (after the upgrade, or stopped after a checkpoint) must not silently
     # replace a complete baseline: keep it as a dated copy first (#239).

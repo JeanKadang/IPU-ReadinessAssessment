@@ -329,6 +329,28 @@ Describe 'Report header: linked counters and plain coverage notes (#77)' {
     }
 }
 
+Describe 'ConvertTo-ReportJson (#467)' {
+    BeforeEach { Mock Write-AssessmentLog { } }
+    It 'gives the same object back, also for a value that ends in a backslash' {
+        $back = ConvertTo-ReportJson ([pscustomobject]@{ Media = 'X:\'; List = @('a', 'b'); Deep = @{ One = @{ Two = @{ Three = 'x' } } } }) | ConvertFrom-Json
+        $back.Media | Should -Be 'X:\'
+        $back.List.Count | Should -Be 2
+        $back.Deep.One.Two.Three | Should -Be 'x'
+        Should -Invoke Write-AssessmentLog -Times 0 -Exactly
+    }
+    It 'falls back to compact JSON when the indented conversion throws, and logs it' {
+        Mock ConvertTo-Json { throw 'The converted JSON string is in bad format.' } -ParameterFilter { -not $Compress }
+        Mock ConvertTo-Json { '{"Media":"X:\\"}' } -ParameterFilter { $Compress }
+        $json = ConvertTo-ReportJson ([pscustomobject]@{ Media = 'X:\' })
+        ($json | ConvertFrom-Json).Media | Should -Be 'X:\'
+        Should -Invoke Write-AssessmentLog -Times 1 -Exactly
+    }
+    It 'a failure of both conversions reaches the caller, so the run reports JSON=FAILED' {
+        Mock ConvertTo-Json { throw 'no' }
+        { ConvertTo-ReportJson ([pscustomobject]@{ A = 1 }) } | Should -Throw 'no'
+    }
+}
+
 Describe 'Commands and links with recommendations (#79)' {
     It 'builds the exact <Id> command' -TestCases @(
         @{ Id = 'PendingRename'; Kind = 'Check';  Values = @{}; Expected = "Get-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager' -Name PendingFileRenameOperations -ErrorAction SilentlyContinue | Select-Object -ExpandProperty PendingFileRenameOperations" }
