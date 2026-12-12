@@ -129,7 +129,7 @@ Describe 'Invoke-PostUpgradeComparison (#34)' {
             Set-PostScenario -BaselinePath $path
             Invoke-PostUpgradeComparison
             (Get-Row 'BaselineValid')[0].Status | Should -Be 'MANUAL'
-            (Get-PostDiffRow).Count | Should -Be 0
+            @(Get-PostDiffRow).Count | Should -Be 0
             (Get-Row 'Comparison').Count | Should -Be 0
         }
         It 'a Post result used as baseline' {
@@ -138,7 +138,7 @@ Describe 'Invoke-PostUpgradeComparison (#34)' {
             Set-PostScenario -BaselinePath $path
             Invoke-PostUpgradeComparison
             (Get-Row 'BaselineValid')[0].Value | Should -Match 'not written by a Pre run'
-            (Get-PostDiffRow).Count | Should -Be 0
+            @(Get-PostDiffRow).Count | Should -Be 0
         }
         It 'another schema' {
             $path = Join-Path $TestDrive 'gate-schema.json'
@@ -146,7 +146,7 @@ Describe 'Invoke-PostUpgradeComparison (#34)' {
             Set-PostScenario -BaselinePath $path
             Invoke-PostUpgradeComparison
             (Get-Row 'BaselineValid')[0].Details | Should -Match 'Schema=IPU-Assessment/2'
-            (Get-PostDiffRow).Count | Should -Be 0
+            @(Get-PostDiffRow).Count | Should -Be 0
         }
         It 'a JSON file that is not an assessment result: <Json>' -TestCases @(
             @{ Json = '{"name":"something else","Snapshot":{"Ports":["TCP:1433"]}}' }, @{ Json = '[1,2,3]' }, @{ Json = '"text"' }
@@ -156,8 +156,8 @@ Describe 'Invoke-PostUpgradeComparison (#34)' {
             Set-Content -LiteralPath $path -Value $Json -Encoding UTF8
             Set-PostScenario -BaselinePath $path
             Invoke-PostUpgradeComparison
-            (Get-Row 'BaselineValid').Count | Should -BeGreaterThan 0
-            (Get-PostDiffRow).Count | Should -Be 0
+            @(Get-Row 'BaselineValid').Count | Should -BeGreaterThan 0
+            @(Get-PostDiffRow).Count | Should -Be 0
             @($script:Results | Where-Object { $_.Item -eq 'Post-upgrade comparison' }).Count | Should -Be 0
         }
         It 'the valid Pre result of this server is still compared' {
@@ -165,8 +165,8 @@ Describe 'Invoke-PostUpgradeComparison (#34)' {
             Save-Baseline -Path $path -Snapshot $script:Loud
             Set-PostScenario -BaselinePath $path
             Invoke-PostUpgradeComparison
-            (Get-Row 'BaselineValid').Count | Should -Be 0
-            (Get-PostDiffRow).Count | Should -BeGreaterThan 0
+            @(Get-Row 'BaselineValid').Count | Should -Be 0
+            @(Get-PostDiffRow).Count | Should -BeGreaterThan 0
         }
     }
     It 'differences become findings in the comparison area' {
