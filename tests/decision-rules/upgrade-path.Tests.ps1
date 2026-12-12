@@ -716,6 +716,27 @@ Describe 'Target Windows Server 2019 (#332)' {
             foreach ($f in $script:FeatureLifecycle) { if ($f.CommandId) { (Get-RecommendationCommand $f.CommandId).Command | Should -Not -Match 'enable-feature|Install-|Add-' } }
         }
     }
+    Context 'Setup scan arguments (#482)' {
+        It 'scan only, no dynamic update, for <Target>' -TestCases @(@{ Target = '2019' }, @{ Target = '2022' }, @{ Target = '2025' }) {
+            param($Target)
+            $a = (Get-CompatScanArgument 3 $Target) -join ' '
+            $a | Should -Match '^/auto upgrade /quiet /compat scanonly /imageindex 3 /dynamicupdate disable'
+            (Get-CompatScanArgument 3 $Target $true) -join ' ' | Should -Match '/compat scanonly .* /eula accept$'
+        }
+        It '2025 gets /eula accept from the start; 2019 and 2022 only on request' {
+            (Get-CompatScanArgument 1 '2025') | Should -Contain '/eula'
+            (Get-CompatScanArgument 1 '2022') | Should -Not -Contain '/eula'
+            (Get-CompatScanArgument 1 '2019') | Should -Not -Contain '/eula'
+            (Get-CompatScanArgument 1 '2022' $true) -join ' ' | Should -Match '/eula accept$'
+        }
+        It 'one more run is due only when Setup asked for the terms and the switch was missing' {
+            Test-CompatScanEulaRetry -1047527154 (Get-CompatScanArgument 1 '2022') | Should -BeTrue
+            Test-CompatScanEulaRetry -1047527154 (Get-CompatScanArgument 1 '2025') | Should -BeFalse
+            Test-CompatScanEulaRetry -1047527154 (Get-CompatScanArgument 1 '2022' $true) | Should -BeFalse
+            Test-CompatScanEulaRetry -1047526896 (Get-CompatScanArgument 1 '2022') | Should -BeFalse
+            Test-CompatScanEulaRetry $null (Get-CompatScanArgument 1 '2022') | Should -BeFalse
+        }
+    }
     Context 'Get-FeatureLifecycleDismName' {
         It 'names the DISM features only when the upgrade crosses their removal' {
             (Get-FeatureLifecycleDismName '2012R2' '2019') -join ',' | Should -Be 'adminui,nis,psync'
