@@ -944,6 +944,26 @@ function Get-FeatureLifecycleFinding {
     return ,@($out | Sort-Object @{ Expression = { @('BLOCKER','ACTION','WARNING').IndexOf($_.Status) } }, Name)
 }
 
+function Get-CompatScanArgument {
+    # Pure (#482): the arguments of Setup's compatibility scan. Scan only, no
+    # dynamic update. Windows Server 2025 Setup does not run unattended without
+    # /eula accept, so it gets the switch from the start. Older media get it
+    # only on request: when Setup itself answered that it needs it.
+    param([int]$ImageIndex, [string]$TargetServerVersion, [bool]$AcceptEula = $false)
+    $arguments = @('/auto','upgrade','/quiet','/compat','scanonly','/imageindex',[string]$ImageIndex,'/dynamicupdate','disable')
+    if ($AcceptEula -or $TargetServerVersion -eq '2025') { $arguments += @('/eula','accept') }
+    return ,$arguments
+}
+
+function Test-CompatScanEulaRetry {
+    # Pure (#482): Setup stopped at once because it wants the licence terms
+    # accepted, and the switch was not passed. One more run with it is due.
+    param($ExitCode, [string[]]$Arguments)
+    if ($null -eq $ExitCode) { return $false }
+    if (@($Arguments) -contains '/eula') { return $false }
+    return ((Get-CompatScanDecision $ExitCode).Code -eq '0xC190010E')
+}
+
 function Get-CompatScanDecision {
     # Exit codes documented for setup.exe /Compat ScanOnly.
     param([object]$ExitCode)

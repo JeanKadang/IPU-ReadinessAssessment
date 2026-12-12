@@ -536,6 +536,28 @@ Describe 'Checks on a fake server: windows health' -Skip:($env:OS -ne 'Windows_N
             $setupArgs = @($script:Fake.NativeCalls | Where-Object { $_.Exe -eq 'setup.exe' })[0].Args
             $setupArgs -join ' ' | Should -Match '/compat scanonly /imageindex 2'
         }
+        It 'media that asks for the licence terms is scanned again with /eula accept (#482)' {
+            $TargetMediaPath = $script:Media
+            $ReportDirectory = $script:Out
+            $TargetServerVersion = '2022'
+            $script:Fake.Native['setup.exe'] = { param($a) if (@($a) -contains '/eula') { @{ ExitCode = -1047526896 } } else { @{ ExitCode = -1047527154 } } }
+            (Invoke-TestCheck 'compatscan').Outcome | Should -Be 'Completed'
+            (Get-Row 'COMPAT_SCAN' 'SetupCompatibilityScan')[0].Status | Should -Be 'OK'
+            $calls = @($script:Fake.NativeCalls | Where-Object { $_.Exe -eq 'setup.exe' })
+            $calls.Count | Should -Be 2
+            ($calls[0].Args -join ' ') | Should -Not -Match '/eula'
+            ($calls[1].Args -join ' ') | Should -Match '/compat scanonly /imageindex 2 /dynamicupdate disable /eula accept$'
+        }
+        It 'media that does not ask is scanned once, without the switch (#482)' {
+            $TargetMediaPath = $script:Media
+            $ReportDirectory = $script:Out
+            $TargetServerVersion = '2022'
+            $script:Fake.Native['setup.exe'] = @{ ExitCode = -1047526896 }
+            $null = Invoke-TestCheck 'compatscan'
+            $calls = @($script:Fake.NativeCalls | Where-Object { $_.Exe -eq 'setup.exe' })
+            $calls.Count | Should -Be 1
+            ($calls[0].Args -join ' ') | Should -Not -Match '/eula'
+        }
         It 'a hard block is an ACTION that names the blocking item' {
             $TargetMediaPath = $script:Media
             $ReportDirectory = $script:Out

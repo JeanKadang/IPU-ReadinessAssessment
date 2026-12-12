@@ -14,6 +14,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- The Setup compatibility scan no longer ends in `MANUAL` when the installation media asks for the licence terms (#482). `/eula accept` was passed only for Windows Server 2025. For other targets the scan now runs a second time with the switch when Setup answers that it needs it (`0xC190010E`). It is still a scan only.
 - VSS writers on a Spanish Windows Server are no longer all reported as failed (#477). "Ningun error" and "Sin error" contain the English word "error", which the check read as a failure. Both functions that judge the last-error text now accept these wordings as "no error"; a real error text is still an `ACTION`.
 - The backup check no longer stops at a VSS writer it cannot judge (#476). A stable writer with an empty last error, or one in a wording the script does not know, became a `MANUAL` evidence row, which `Add-Result` refuses; the remaining writers, the summary and the VSS providers were lost. Such a writer is now listed as `INFO`, and one counted `MANUAL` finding, `VSSWritersUnclassified`, names all of them.
 - The Group Policy check no longer stops when the time Group Policy was last applied cannot be read (#475). The row was `MANUAL` with the kind Observation, which `Add-Result` refuses, so the check ended before it listed the GPOs and AD groups and before it filled the snapshot for the Post comparison. The row is now a `MANUAL` finding. The refusal message also names `$script:ManualNotCounted` instead of printing the table's type.

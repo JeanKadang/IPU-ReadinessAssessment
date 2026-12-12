@@ -450,10 +450,16 @@ function Invoke-CompatScanCheck {
             Add-Result 'COMPAT_SCAN' 'MediaLanguage' 'BLOCKER' ('Media=' + $imageLanguages + ', Installed=' + $script:Data.InstallLanguage) '' -Recommendation 'Changing language during IPU is not supported. Use media in the installed language.' -Source $imageFile
         }
 
-        $arguments = @('/auto','upgrade','/quiet','/compat','scanonly','/imageindex',[string]$index,'/dynamicupdate','disable')
-        if ($TargetServerVersion -eq '2025') { $arguments += @('/eula','accept') }
+        $arguments = Get-CompatScanArgument $index $TargetServerVersion
         $sw = [Diagnostics.Stopwatch]::StartNew()
         $r = Invoke-NativeCapture $setupExe $arguments $timeout
+        # Media that asks for the licence terms (#482) says so at once; the
+        # scan then runs a second time with the switch. Still scan only.
+        if (-not $r.TimedOut -and -not $r.Error -and (Test-CompatScanEulaRetry $r.ExitCode $arguments)) {
+            Write-AssessmentLog 'INFO' 'COMPATSCAN' 'Setup asked for /eula accept; running the scan again with it.'
+            $arguments = Get-CompatScanArgument $index $TargetServerVersion $true
+            $r = Invoke-NativeCapture $setupExe $arguments $timeout
+        }
         $sw.Stop()
         if ($r.TimedOut) {
             Add-Result 'COMPAT_SCAN' 'SetupCompatibilityScan' 'MANUAL' ('Stopped after ' + [math]::Round($timeout/60) + ' minutes') @(('Duration=' + (Format-Duration $sw.Elapsed)), (Get-StopFailureText $r.StillRunning)) -Recommendation 'Run the scan manually: setup.exe /auto upgrade /quiet /compat scanonly /imageindex <n>.' -Source 'setup.exe'
