@@ -113,6 +113,8 @@ Describe 'A MANUAL row counts towards the overall status (#240)' {
     It 'a listed area keeps its MANUAL Observation, with the reason on record' {
         { Add-Result 'AGENTS' 'Some agent' 'MANUAL' 'Not identified' -Recommendation 'Confirm in the backend.' -Kind 'Observation' } | Should -Not -Throw
         $script:ManualNotCounted['AGENTS'] | Should -Not -BeNullOrEmpty
+        # The message names the table, not its type (#475).
+        { Add-Result 'GROUP_POLICY' 'x' 'MANUAL' 'y' -Kind 'Observation' } | Should -Throw '*$script:ManualNotCounted*'
     }
     It 'Checklist rows stay MANUAL by design' {
         { Add-Result 'CHECKLIST' 'Backup and fallback' 'MANUAL' 'x' -Recommendation 'r' -Kind 'Checklist' } | Should -Not -Throw

@@ -94,6 +94,15 @@ Describe 'Checks on a fake server: access and security' -Skip:($env:OS -ne 'Wind
             (Get-Row 'GROUP_POLICY' 'GroupPolicyScope')[0].Details | Should -Match 'Registry fallback failed: Simulated: key missing'
             (Get-Row 'GROUP_POLICY' 'ADGroup').Count | Should -Be 3
         }
+        It 'an unreadable last-applied time is MANUAL and the rest of the check still runs (#475)' {
+            $script:Fake.GpLastApplied = $null
+            $run = Invoke-TestCheck 'grouppolicy'
+            $run.Outcome | Should -Be 'Completed'
+            (Get-Row 'GROUP_POLICY' 'GroupPolicyLastApplied')[0].Status | Should -Be 'MANUAL'
+            (Get-Row 'GROUP_POLICY' 'GroupPolicyLastApplied')[0].Kind | Should -Be 'Finding'
+            $script:Data.Snapshot.ContainsKey('Gpos') | Should -BeTrue
+            $script:Data.Snapshot.ContainsKey('Groups') | Should -BeTrue
+        }
         It 'Group Policy not applied for longer than GroupPolicyMaxAgeDays is a WARNING (#80)' {
             $script:Fake.GpLastApplied = (Get-Date).AddDays(-30)
             $null = Invoke-TestCheck 'grouppolicy'

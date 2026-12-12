@@ -110,6 +110,14 @@ Describe 'Group Policy, WMI filters and AD groups (#80)' {
             $row.Value | Should -Be 'Group Policy is recorded as last applied in the future: 2026-10-09 12:00'
             $row.Recommendation | Should -Match 'server clock'
         }
+        It 'no row of the decision is MANUAL without being a Finding (#475)' {
+            foreach ($last in @($null, $script:GpNow)) {
+                foreach ($gp in $true, $false) { foreach ($ad in $true, $false) {
+                    $rows = Get-GroupPolicyDecision $true $gp $ad $last $script:GpNow 7 'gp error' 'ad error' 'filter error'
+                    @($rows | Where-Object { $_.Status -eq 'MANUAL' -and $_.Kind -ne 'Finding' }).Count | Should -Be 0
+                } }
+            }
+        }
         It 'a few minutes ahead (a refresh between the two reads) is still OK (#259)' {
             $rows = Get-GroupPolicyDecision $true $true $true ($script:GpNow.AddMinutes(5)) $script:GpNow 7
             @($rows | Where-Object { $_.Item -eq 'GroupPolicyLastApplied' })[0].Status | Should -Be 'OK'
@@ -126,9 +134,9 @@ Describe 'Group Policy, WMI filters and AD groups (#80)' {
             @($rows | Where-Object { $_.Item -eq 'WmiFilters' }).Count | Should -Be 0
             @($rows | Where-Object { $_.Item -eq 'DomainLookup' }).Count | Should -Be 1
         }
-        It 'an unreadable last-applied time is a MANUAL observation' {
+        It 'an unreadable last-applied time is a MANUAL finding (#475; an observation is refused by Add-Result)' {
             $row = @(Get-GroupPolicyDecision $true $true $true $null $script:GpNow 7)[0]
-            "$($row.Status)/$($row.Kind)" | Should -Be 'MANUAL/Observation'
+            "$($row.Status)/$($row.Kind)" | Should -Be 'MANUAL/Finding'
         }
     }
     It 'converts the registry FILETIME parts' {
