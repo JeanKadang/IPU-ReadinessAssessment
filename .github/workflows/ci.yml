@@ -20,11 +20,13 @@ on:
 permissions:
   contents: read
 
-# A newer push to the same branch or PR cancels the run still in progress,
-# so superseded commits do not use Actions minutes (#85).
+# A newer push to the same pull request cancels the run still in progress,
+# so superseded commits do not use Actions minutes (#85). A run on main is
+# never cancelled (#508): two merges in a row would leave the first commit
+# without a finished run, and the release workflow needs one for its commit.
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # Tool versions are pinned so a new release cannot change results unnoticed.
 # Actions are pinned to commit SHAs; Dependabot proposes updates. The two tool

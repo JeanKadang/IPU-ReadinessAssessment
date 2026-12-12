@@ -154,3 +154,17 @@ Describe 'The release publishes every file it hashes (#474)' {
         foreach ($h in $hashed) { $script:PublishBlock | Should -Match ('dist/' + [regex]::Escape($h) + '(\s|$)') -Because $h }
     }
 }
+
+Describe 'Workflow concurrency (#508)' {
+    BeforeAll {
+        $script:CiYml = [IO.File]::ReadAllText((Join-Path $PSScriptRoot '..\.github\workflows\ci.yml')) -replace "`r", ''
+        $script:RelYml = [IO.File]::ReadAllText((Join-Path $PSScriptRoot '..\.github\workflows\release.yml')) -replace "`r", ''
+    }
+    It 'CI cancels a superseded run only for a pull request, never on main' {
+        $script:CiYml | Should -Match "(?m)^  cancel-in-progress: \$\{\{ github\.event_name == 'pull_request' \}\}$"
+        $script:CiYml | Should -Not -Match '(?m)^  cancel-in-progress: true\s*$'
+    }
+    It 'the release workflow runs one at a time and is never cancelled' {
+        $script:RelYml | Should -Match '(?m)^concurrency:\n  group: release\n  cancel-in-progress: false$'
+    }
+}

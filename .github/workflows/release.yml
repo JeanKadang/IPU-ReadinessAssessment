@@ -27,6 +27,11 @@ on:
 
 permissions: {}
 
+# One release at a time (#508). A second run waits; a running one is never cancelled.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 jobs:
   release:
     name: release
