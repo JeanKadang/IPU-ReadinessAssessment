@@ -1069,7 +1069,7 @@ function Add-Result {
     }
     if ($script:ValidKinds -notcontains $Kind) { throw ("Unknown result kind '{0}'." -f $Kind) }
     if ($Status -eq 'MANUAL' -and (@('Observation','Evidence') -contains $Kind) -and -not $script:ManualNotCounted.ContainsKey($Area)) {
-        throw ("Add-Result: a MANUAL row in {0} ('{1}') must be a Finding so it counts towards the overall status. Use -Kind Finding, or add the area to $script:ManualNotCounted with the reason." -f $Area, $Item)
+        throw ("Add-Result: a MANUAL row in {0} ('{1}') must be a Finding so it counts towards the overall status. Use -Kind Finding, or add the area to `$script:ManualNotCounted with the reason." -f $Area, $Item)
     }
     # After the upgrade, advice for before it is not a finding (#445).
     if ($AssessmentMode -eq 'Post') {
@@ -4137,7 +4137,7 @@ function Get-GroupPolicyDecision {
         $rows += [pscustomobject]@{ Item = 'WmiFilters'; Status = 'MANUAL'; Kind = 'Finding'; Value = 'The WMI filter queries could not be read from the domain'; Details = $WmiFilterError; Recommendation = 'The GPO rows below show a filter by name only, and cannot say whether it depends on the Windows version. Open the WMI filters of these GPOs in Group Policy Management and check for filters on the Windows version, build or name: they can stop or start matching after the upgrade.' }
     }
     if ($null -eq $LastApplied) {
-        $rows += [pscustomobject]@{ Item = 'GroupPolicyLastApplied'; Status = 'MANUAL'; Kind = 'Observation'; Value = 'Not readable'; Details = ''; Recommendation = 'Check "gpresult /r" for the last time Group Policy was applied.' }
+        $rows += [pscustomobject]@{ Item = 'GroupPolicyLastApplied'; Status = 'MANUAL'; Kind = 'Finding'; Value = 'Not readable'; Details = ''; Recommendation = 'Check "gpresult /r" for the last time Group Policy was applied.' }
     } else {
         $age = [math]::Floor(($Now - [datetime]$LastApplied).TotalDays)
         # A date in the future (#259) is a wrong clock, or a wrong record: the
