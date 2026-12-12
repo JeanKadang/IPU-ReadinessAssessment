@@ -97,7 +97,7 @@ Describe 'Checks on a fake server: access and security' -Skip:($env:OS -ne 'Wind
         It 'an unreadable last-applied time is MANUAL and the rest of the check still runs (#475)' {
             $script:Fake.GpLastApplied = $null
             $run = Invoke-TestCheck 'grouppolicy'
-            $run.Status | Should -Be 'Completed'
+            $run.Outcome | Should -Be 'Completed'
             (Get-Row 'GROUP_POLICY' 'GroupPolicyLastApplied')[0].Status | Should -Be 'MANUAL'
             (Get-Row 'GROUP_POLICY' 'GroupPolicyLastApplied')[0].Kind | Should -Be 'Finding'
             $script:Data.Snapshot.ContainsKey('Gpos') | Should -BeTrue
