@@ -1,6 +1,6 @@
 {
   "schema": "IPU-CuTable/1",
-  "asOf": "2026-11-23",
+  "asOf": "2026-12-09",
   "source": "https://learn.microsoft.com/en-us/windows/release-health/windows-server-release-info",
   "note": "Facts only (build, update revision, KB number, release date, update type) read from Microsoft Learn, Windows Server release information. Windows Server 2012 R2 is not on that page and is not covered.",
   "releases": {
@@ -197,7 +197,8 @@
       { "ubr": 9514, "kb": "KB5129239", "released": "2026-09-14", "type": "OOB" },
       { "ubr": 9612, "kb": "KB5126868", "released": "2026-10-13", "type": "B" },
       { "ubr": 9615, "kb": "KB5134123", "released": "2026-10-26", "type": "OOB" },
-      { "ubr": 9688, "kb": "KB5131291", "released": "2026-11-10", "type": "B" }
+      { "ubr": 9688, "kb": "KB5131291", "released": "2026-11-10", "type": "B" },
+      { "ubr": 9782, "kb": "KB5134786", "released": "2026-12-08", "type": "B" }
     ],
     "17763": [
       { "ubr": 55, "kb": "KB4464330", "released": "2018-10-09", "type": "B" },
@@ -372,7 +373,8 @@
       { "ubr": 9376, "kb": "KB5126651", "released": "2026-10-13", "type": "B" },
       { "ubr": 9378, "kb": "KB5134124", "released": "2026-10-26", "type": "OOB" },
       { "ubr": 9487, "kb": "KB5131085", "released": "2026-11-10", "type": "B" },
-      { "ubr": 9488, "kb": "KB5136490", "released": "2026-11-13", "type": "OOB" }
+      { "ubr": 9488, "kb": "KB5136490", "released": "2026-11-13", "type": "OOB" },
+      { "ubr": 9623, "kb": "KB5134640", "released": "2026-12-08", "type": "B" }
     ],
     "20348": [
       { "ubr": 202, "kb": "KB5005104", "released": "2021-08-26", "type": "C" },
@@ -491,7 +493,8 @@
       { "ubr": 5761, "kb": "KB5126655", "released": "2026-10-13", "type": "B" },
       { "ubr": 5773, "kb": "KB5134140", "released": "2026-10-26", "type": "OOB" },
       { "ubr": 5870, "kb": "KB5131090", "released": "2026-11-10", "type": "B" },
-      { "ubr": 5873, "kb": "KB5136487", "released": "2026-11-13", "type": "OOB" }
+      { "ubr": 5873, "kb": "KB5136487", "released": "2026-11-13", "type": "OOB" },
+      { "ubr": 6016, "kb": "KB5133464", "released": "2026-12-08", "type": "B" }
     ],
     "26100": [
       { "ubr": 2240, "kb": "KB5046696", "released": "2024-11-12", "type": "B" },
@@ -546,7 +549,9 @@
       { "ubr": 33674, "kb": "KB5134137", "released": "2026-10-26", "type": "OOB" },
       { "ubr": 33730, "kb": "KB5131077", "released": "2026-11-10", "type": "B" },
       { "ubr": 33822, "kb": "KB5131080", "released": "2026-11-10", "type": "B" },
-      { "ubr": 33828, "kb": "KB5136489", "released": "2026-11-13", "type": "OOB" }
+      { "ubr": 33828, "kb": "KB5136489", "released": "2026-11-13", "type": "OOB" },
+      { "ubr": 33917, "kb": "KB5134633", "released": "2026-12-08", "type": "B" },
+      { "ubr": 34029, "kb": "KB5134635", "released": "2026-12-08", "type": "B" }
     ]
   }
 }
