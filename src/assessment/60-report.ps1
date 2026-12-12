@@ -828,6 +828,18 @@ function Invoke-PostUpgradeComparison {
             Add-Result 'POST_UPGRADE' 'Baseline' 'MANUAL' 'The pre-upgrade result is redacted' $script:BaselinePath -Recommendation 'A redacted result has its names and addresses replaced, so it cannot be compared with this server. Keep an unredacted pre-upgrade run (without -RedactReport) as the baseline and redact only copies you share.' -Source 'File check'
             return
         }
+        # What the comparison cannot cover (#239): an empty or partial baseline,
+        # a SPECIAL short report, a check that did not complete, a baseline
+        # taken after the upgrade. "Comparison OK" only when nothing is left out.
+        $coverage = @(Get-BaselineCoverageRow $baseline $script:ComputerName (Get-ReleaseDisplayName $TargetServerVersion))
+        foreach ($c in $coverage) { Add-Result 'POST_UPGRADE' $c.Item $c.Status $c.Value $c.Details -Recommendation $c.Recommendation -Kind 'Finding' -Source 'Pre-upgrade result' }
+        # Not a Pre result of this server, or no snapshot in it (#480): nothing
+        # is compared. Every difference would be a false one.
+        # The MANUAL rows above say why and what to do.
+        if (-not (Test-BaselineComparable $coverage)) {
+            Write-AssessmentLog 'WARNING' 'POSTCOMPARE' ('Nothing compared: the pre-upgrade file cannot be used: ' + $script:BaselinePath)
+            return
+        }
         Add-Result 'POST_UPGRADE' 'Baseline' 'INFO' ('Pre-upgrade run ' + $baseline.Completed + ' (collector ' + $baseline.CollectorVersion + ')') @(('Overall then=' + $baseline.Overall),('OS then=' + $baseline.Facts.CurrentOS)) -Source $script:BaselinePath
         if ($baseline.Partial) {
             Add-Result 'POST_UPGRADE' 'BaselineComplete' 'WARNING' 'The pre-upgrade result was a partial (checkpoint) report' '' -Recommendation 'The snapshot data is still complete (it is collected by the fast checks); only the slow checks were missing.' -Kind 'Observation' -Source $script:BaselinePath
@@ -840,11 +852,6 @@ function Invoke-PostUpgradeComparison {
             if ($listener -and (@($listener.Details) -join ' ') -match 'NLA=(\d)') { $before | Add-Member -NotePropertyName Nla -NotePropertyValue $(if ($Matches[1] -eq '0') { 'Off' } else { 'On' }) -Force }
         }
         if ($before -and $before.PSObject.Properties['Nla']) { $script:Data.NlaBefore = [string]$before.Nla }
-        # What the comparison cannot cover (#239): an empty or partial baseline,
-        # a SPECIAL short report, a check that did not complete, a baseline
-        # taken after the upgrade. "Comparison OK" only when nothing is left out.
-        $coverage = @(Get-BaselineCoverageRow $baseline $script:ComputerName (Get-ReleaseDisplayName $TargetServerVersion))
-        foreach ($c in $coverage) { Add-Result 'POST_UPGRADE' $c.Item $c.Status $c.Value $c.Details -Recommendation $c.Recommendation -Kind 'Finding' -Source 'Pre-upgrade result' }
         # And what THIS run could not read (#306): such a list is left out of
         # the comparison, not read as empty, which would call every entry lost.
         $after = [pscustomobject]$script:Data.Snapshot

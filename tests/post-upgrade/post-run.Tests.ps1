@@ -117,6 +117,58 @@ Describe 'Invoke-PostUpgradeComparison (#34)' {
         (Get-Row 'BaselineValid')[0].Value | Should -Match 'another server'
         (Get-Row 'Comparison').Count | Should -Be 0
     }
+    Context 'a file that is not the Pre result of this server is not compared (#480)' {
+        BeforeAll {
+            # A snapshot that would give differences against the simulated server if it were compared.
+            $script:Loud = @{ Ports = @('TCP:443', 'TCP:1433'); Routes = @('10.50.0.0/16 via 10.0.0.1') }
+            function Get-PostDiffRow { @($script:Results | Where-Object { $_.Area -eq 'POST_UPGRADE' -and $_.Item -match 'missing after upgrade|no longer|new after upgrade' }) }
+        }
+        It 'another server' {
+            $path = Join-Path $TestDrive 'gate-other.json'
+            Save-Baseline -Path $path -Snapshot $script:Loud -Extra @{ ComputerName = 'SOME-OTHER-SERVER' }
+            Set-PostScenario -BaselinePath $path
+            Invoke-PostUpgradeComparison
+            (Get-Row 'BaselineValid')[0].Status | Should -Be 'MANUAL'
+            (Get-PostDiffRow).Count | Should -Be 0
+            (Get-Row 'Comparison').Count | Should -Be 0
+        }
+        It 'a Post result used as baseline' {
+            $path = Join-Path $TestDrive 'gate-post.json'
+            Save-Baseline -Path $path -Snapshot $script:Loud -Extra @{ Mode = 'Post' }
+            Set-PostScenario -BaselinePath $path
+            Invoke-PostUpgradeComparison
+            (Get-Row 'BaselineValid')[0].Value | Should -Match 'not written by a Pre run'
+            (Get-PostDiffRow).Count | Should -Be 0
+        }
+        It 'another schema' {
+            $path = Join-Path $TestDrive 'gate-schema.json'
+            Save-Baseline -Path $path -Snapshot $script:Loud -Extra @{ Schema = 'IPU-Assessment/2' }
+            Set-PostScenario -BaselinePath $path
+            Invoke-PostUpgradeComparison
+            (Get-Row 'BaselineValid')[0].Details | Should -Match 'Schema=IPU-Assessment/2'
+            (Get-PostDiffRow).Count | Should -Be 0
+        }
+        It 'a JSON file that is not an assessment result: <Json>' -TestCases @(
+            @{ Json = '{"name":"something else","Snapshot":{"Ports":["TCP:1433"]}}' }, @{ Json = '[1,2,3]' }, @{ Json = '"text"' }
+        ) {
+            param($Json)
+            $path = Join-Path $TestDrive 'gate-foreign.json'
+            Set-Content -LiteralPath $path -Value $Json -Encoding UTF8
+            Set-PostScenario -BaselinePath $path
+            Invoke-PostUpgradeComparison
+            (Get-Row 'BaselineValid').Count | Should -BeGreaterThan 0
+            (Get-PostDiffRow).Count | Should -Be 0
+            @($script:Results | Where-Object { $_.Item -eq 'Post-upgrade comparison' }).Count | Should -Be 0
+        }
+        It 'the valid Pre result of this server is still compared' {
+            $path = Join-Path $TestDrive 'gate-valid.json'
+            Save-Baseline -Path $path -Snapshot $script:Loud
+            Set-PostScenario -BaselinePath $path
+            Invoke-PostUpgradeComparison
+            (Get-Row 'BaselineValid').Count | Should -Be 0
+            (Get-PostDiffRow).Count | Should -BeGreaterThan 0
+        }
+    }
     It 'differences become findings in the comparison area' {
         $path = Join-Path $TestDrive 'diff.json'
         Save-Baseline -Path $path -Snapshot @{ Ports = @('TCP:443', 'TCP:1433'); Routes = @('10.50.0.0/16 via 10.0.0.1') }

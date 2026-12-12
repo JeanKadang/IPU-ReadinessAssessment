@@ -89,6 +89,16 @@ Describe 'Checks on a fake server: backup services tasks' -Skip:($env:OS -ne 'Wi
             (Get-Row 'TASKS' 'TasksWithNamedAccounts')[0].Details | Should -Match 'svc_batch'
             $script:Data.Snapshot.Tasks | Should -Contain '\Example\Nightly export'
         }
+        It 'without Get-ScheduledTask the row is a MANUAL finding and the snapshot has no Tasks list (#478)' {
+            $script:Fake.MissingCommands += 'Get-ScheduledTask'
+            (Invoke-TestCheck 'tasks').Outcome | Should -Be 'Completed'
+            $row = (Get-Row 'TASKS' 'ScheduledTasks')[0]
+            $row.Status | Should -Be 'MANUAL'
+            $row.Kind | Should -Be 'Finding'
+            $script:Data.Snapshot.ContainsKey('Tasks') | Should -BeFalse
+            $gaps = @(Get-CurrentListGap ([pscustomobject]@{ Tasks = @('\Example\Cleanup') }) $script:Data.Snapshot @())
+            ($gaps | ForEach-Object { $_.List }) -join ',' | Should -Be 'Tasks'
+        }
         It 'German built-in task accounts are not named accounts (#246)' {
             $script:Fake.Tasks += [pscustomobject]@{ TaskPath = '\Example\'; TaskName = 'Wartung'; State = 'Ready'; Principal = [pscustomobject]@{ UserId = 'NT-AUTORITAET\SYSTEM'; GroupId = ''; LogonType = 'ServiceAccount' }; Actions = @() }
             $script:Fake.Tasks += [pscustomobject]@{ TaskPath = '\Example\'; TaskName = 'Gruppe'; State = 'Ready'; Principal = [pscustomobject]@{ UserId = ''; GroupId = 'Benutzer'; LogonType = 'Group' }; Actions = @() }
