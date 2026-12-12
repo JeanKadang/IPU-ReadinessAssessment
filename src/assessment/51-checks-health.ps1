@@ -34,7 +34,10 @@ function Invoke-BaselineCheck {
     $script:Data.Snapshot = @{
         Services = @($script:Data.Services | ForEach-Object { [pscustomobject]@{ Name=[string]$_.Name; State=[string]$_.State; StartMode=[string]$_.StartMode } })
         Apps     = @($script:Data.Apps | ForEach-Object { [pscustomobject]@{ Name=$_.Name; Version=$_.Version } })
-        Ports = @(); Routes = @(); IPv4 = @(); Dns = @(); Adapters = @(); Hosts = @(); Tasks = @()
+        # Hosts, Routes and Tasks are added by their checks, and only after a
+        # read that worked (#478, like Features in #361): an empty list here
+        # would read as "nothing there" in the post-upgrade comparison.
+        Ports = @(); IPv4 = @(); Dns = @(); Adapters = @()
         Printers = @(); PrinterPorts = @(); PrinterDrivers = @()
     }
     # The list is added only when the inventory was read (#361). A list that was

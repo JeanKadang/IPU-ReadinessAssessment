@@ -264,6 +264,8 @@ Describe 'Checks on a fake server: the feature list across a Pre and a Post run 
             # What a Pre run writes, from the snapshot the real baseline check just collected.
             # fileshares adds its list in a real run; here it ran and found no shares.
             $script:Data.Snapshot.Shares = @()
+            # Likewise network and tasks, which add their lists only after a read (#478).
+            foreach ($list in 'Hosts', 'Routes', 'Tasks') { if (-not $script:Data.Snapshot.ContainsKey($list)) { $script:Data.Snapshot[$list] = @() } }
             $pre = [ordered]@{
                 Schema = 'IPU-Assessment/1'; Mode = 'Pre'; ComputerName = $script:ComputerName; CollectorVersion = '4.7.0'
                 Completed = '2026-10-01 10:00:00'; Overall = 'OK'; Partial = $false
