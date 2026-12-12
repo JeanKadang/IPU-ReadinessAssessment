@@ -151,6 +151,7 @@ jobs:
             dist/Merge-IPUAssessments.ps1
             dist/Get-IPUEolStatus.ps1
             dist/eol-snapshot.json
+            dist/cu-table.json
       - name: Publish the release
         if: ${{ github.event_name != 'workflow_dispatch' || !inputs.dry_run }}
         env:
@@ -160,7 +161,7 @@ jobs:
           gh release create "$TAG" "$where" --title "$TAG" --notes-file dist/notes.md \
             "dist/IPU-ReadinessAssessment-$VERSION.zip" dist/SHA256SUMS.txt \
             dist/Windows-IPU-Readiness-Assessment.ps1 dist/Merge-IPUAssessments.ps1 \
-            dist/Get-IPUEolStatus.ps1 dist/eol-snapshot.json
+            dist/Get-IPUEolStatus.ps1 dist/eol-snapshot.json dist/cu-table.json
       - name: Dry run summary
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
         run: |

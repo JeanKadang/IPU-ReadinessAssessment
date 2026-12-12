@@ -121,3 +121,36 @@ Describe 'The shipped table, src/cu-table.json (#459)' {
         $r.Kind | Should -Be 'Found'; $r.Kb | Should -Be 'KB5032198'; $r.Released | Should -Be '2023-11-14'
     }
 }
+
+Describe 'The release publishes every file it hashes (#474)' {
+    BeforeAll {
+        $script:ReleaseYml = [IO.File]::ReadAllText((Join-Path $PSScriptRoot '..\.github\workflows\release.yml')) -replace "`r", ''
+        # The four places a loose release file must be named in.
+        $script:CopyLine = @($script:ReleaseYml -split "`n" | Where-Object { $_ -match '^\s*cp src/' })[0]
+        $script:HashLine = @($script:ReleaseYml -split "`n" | Where-Object { $_ -match 'sha256sum .*> SHA256SUMS\.txt' })[0]
+        $script:AttestBlock = [regex]::Match($script:ReleaseYml, '(?s)subject-path: \|\n(.*?)\n\s*- name:').Groups[1].Value
+        $script:PublishBlock = [regex]::Match($script:ReleaseYml, '(?s)gh release create (.*?)\n\s*- name:').Groups[1].Value
+    }
+    It 'finds the four places in release.yml' {
+        $script:CopyLine | Should -Not -BeNullOrEmpty
+        $script:HashLine | Should -Not -BeNullOrEmpty
+        $script:AttestBlock | Should -Match 'dist/'
+        $script:PublishBlock | Should -Match 'SHA256SUMS\.txt'
+    }
+    It '<File> is in the zip, the checksum file, the attestation and the release assets' -TestCases @(
+        @{ File = 'cu-table.json' }, @{ File = 'eol-snapshot.json' }
+        @{ File = 'Windows-IPU-Readiness-Assessment.ps1' }, @{ File = 'Merge-IPUAssessments.ps1' }, @{ File = 'Get-IPUEolStatus.ps1' }
+    ) {
+        param($File)
+        $name = [regex]::Escape($File)
+        $script:CopyLine | Should -Match ('src/' + $name + '(\s|$)') -Because 'the zip is packed from this copy'
+        $script:HashLine | Should -Match ('\s' + $name + '(\s|$)') -Because 'SHA256SUMS.txt lists it'
+        $script:AttestBlock | Should -Match ('dist/' + $name + '(\s|$)') -Because 'gh attestation verify must work for it'
+        $script:PublishBlock | Should -Match ('dist/' + $name + '(\s|$)') -Because 'sha256sum -c fails on a listed file that was not published'
+    }
+    It 'every file in the checksum line is published' {
+        $hashed = @(($script:HashLine -replace '^.*sha256sum\s+', '' -replace '\s*>\s*SHA256SUMS\.txt.*$', '') -split '\s+' | Where-Object { $_ -and $_ -notmatch '^"\$name\.zip"$' })
+        $hashed.Count | Should -BeGreaterThan 4
+        foreach ($h in $hashed) { $script:PublishBlock | Should -Match ('dist/' + [regex]::Escape($h) + '(\s|$)') -Because $h }
+    }
+}
