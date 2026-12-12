@@ -214,6 +214,42 @@ Describe 'Post-upgrade comparison: expected changes and NLA (#158)' {
     }
 }
 
+Describe 'Post-upgrade comparison: per-user service template (#479)' {
+    BeforeAll {
+        function New-Svc([string]$Name, [string]$State, [string]$Mode) { [pscustomobject]@{ Name = $Name; State = $State; StartMode = $Mode } }
+    }
+    It 'unattended Post run: only the stopped template is left, which is INFO and not an ACTION' {
+        $before = [pscustomobject]@{ Services = @((New-Svc 'CDPUserSvc_1a2b3c' 'Running' 'Auto'), (New-Svc 'CDPUserSvc' 'Stopped' 'Manual')) }
+        $after = [pscustomobject]@{ Services = @((New-Svc 'CDPUserSvc' 'Stopped' 'Manual')) }
+        $diff = Compare-IPUSnapshot $before $after
+        @($diff | Where-Object { $_.Status -eq 'ACTION' }).Count | Should -Be 0
+        ($diff | Where-Object { $_.Item -eq 'Service changes made by Windows' }).Details | Should -Match 'CDPUserSvc \(per-user service'
+    }
+    It 'a running instance wins over the stopped template, in either order' {
+        $before = [pscustomobject]@{ Services = @((New-Svc 'CDPUserSvc_1a2b3c' 'Running' 'Auto')) }
+        foreach ($order in @(@('CDPUserSvc', 'CDPUserSvc_9f8e7d'), @('CDPUserSvc_9f8e7d', 'CDPUserSvc'))) {
+            $services = @($order | ForEach-Object { if ($_ -eq 'CDPUserSvc') { New-Svc $_ 'Stopped' 'Manual' } else { New-Svc $_ 'Running' 'Auto' } })
+            $diff = Compare-IPUSnapshot $before ([pscustomobject]@{ Services = $services })
+            @($diff | Where-Object { $_.Item -match 'ervice' }).Count | Should -Be 0 -Because ($order -join ' then ')
+        }
+    }
+    It 'an ordinary automatic service that stopped is still an ACTION' {
+        $before = [pscustomobject]@{ Services = @((New-Svc 'AppSvc' 'Running' 'Auto'), (New-Svc 'CDPUserSvc_1a2b3c' 'Running' 'Auto')) }
+        $after = [pscustomobject]@{ Services = @((New-Svc 'AppSvc' 'Stopped' 'Auto'), (New-Svc 'CDPUserSvc' 'Stopped' 'Manual')) }
+        $diff = Compare-IPUSnapshot $before $after
+        $action = @($diff | Where-Object { $_.Item -eq 'Automatic services no longer running' })
+        $action.Count | Should -Be 1
+        $action[0].Value | Should -Be 'Count=1'
+        $action[0].Details | Should -Match '^AppSvc '
+    }
+    It 'a per-user service that is now disabled is still reported as disabled' {
+        $before = [pscustomobject]@{ Services = @((New-Svc 'CDPUserSvc_1a2b3c' 'Running' 'Auto')) }
+        $after = [pscustomobject]@{ Services = @((New-Svc 'CDPUserSvc' 'Stopped' 'Disabled')) }
+        $diff = Compare-IPUSnapshot $before $after
+        ($diff | Where-Object { $_.Item -eq 'Automatic services now disabled' }).Value | Should -Be 'Count=1'
+    }
+}
+
 Describe 'Post-upgrade comparison: per-user services and on-demand ports (#173)' {
     BeforeAll {
         function New-Svc([string]$Name, [string]$State, [string]$Mode) { [pscustomobject]@{ Name = $Name; State = $State; StartMode = $Mode } }
@@ -404,6 +440,12 @@ Describe 'Get-CurrentListGap (#306)' {
         $gaps.Count | Should -Be 1
         $gaps[0].List | Should -Be $List
         $gaps[0].Reason | Should -Be 'this run could not read it'
+    }
+    It 'a list missing from the baseline gives no "new" or "lost" rows (#478)' {
+        $before = New-Snap @{ Services = @() }
+        $after = New-Snap @{ Services = @(); Hosts = @('10.9.9.9 app01'); Routes = @('10.50.0.0/16 via 10.20.30.1'); Tasks = @('\Example\Cleanup') }
+        $diff = Compare-IPUSnapshot $before $after
+        @($diff | Where-Object { $_.Item -match 'Hosts file|routes|Routes|tasks|Tasks' }).Count | Should -Be 0
     }
     It 'a list whose source check did not complete in this run is a gap, even when present' {
         $runs = @([pscustomobject]@{ Id = 'network'; Outcome = 'TimedOut' })

@@ -274,13 +274,16 @@ function Invoke-NetworkCheck {
     $hostsDomain = ''
     if ($script:Data.CS -and $script:Data.CS.PartOfDomain) { $hostsDomain = [string]$script:Data.CS.Domain }
     $hostsJudged = Get-HostsEntryDecision -Lines $hostsLines -FileExists $hostsExists -ReadError $hostsError -ComputerName $script:ComputerName -DomainName $hostsDomain -DomainControllers @()
+    $hostsTexts = @()
     foreach ($e in @($hostsJudged.Entries)) {
-        $script:Data.Snapshot.Hosts += $e.Text
+        $hostsTexts += $e.Text
         Add-Result 'NETWORK_DEPENDENCY' ('Hosts line ' + $e.LineNo) $e.Status $e.Value $e.Details -Recommendation $e.Recommendation -Source $hostsPath
     }
     $hostsDetails = $hostsJudged.Details
     if ($hostsJudged.State -eq 'Entries') { $hostsDetails = $hostsPath }
     Add-Result 'NETWORK_DEPENDENCY' 'HostsFile' $hostsJudged.Status $hostsJudged.Value $hostsDetails -Recommendation $hostsJudged.Recommendation -Source $hostsPath
+    # A file that could not be read leaves the list out; a missing or empty file is an empty list (#478).
+    if (-not $hostsError -and $script:Data.Snapshot) { $script:Data.Snapshot.Hosts = @($hostsTexts) }
 
     # Static routes - persistent and active manual (NetMgmt), excluding defaults.
     if (-not (Test-CommandAvailable 'Get-NetRoute')) {
@@ -305,13 +308,13 @@ function Invoke-NetworkCheck {
         $k = [string]$r.DestinationPrefix + '|' + $r.NextHop + '|' + $r.InterfaceIndex
         if (-not $seen.ContainsKey($k)) { $seen[$k] = $true; $routes += [pscustomobject]@{ R=$r; Source='ActiveOnly' } }
     }
+    $routeTexts = @()
     foreach ($x in $routes) {
-        $script:Data.Snapshot.Routes += ([string]$x.R.DestinationPrefix + ' via ' + $x.R.NextHop)
+        $routeTexts += ([string]$x.R.DestinationPrefix + ' via ' + $x.R.NextHop)
         Add-Result 'NETWORK_DEPENDENCY' ('Route ' + $x.R.DestinationPrefix) 'INFO' ('NextHop=' + $x.R.NextHop) @(('Interface=' + $x.R.InterfaceAlias),('Metric=' + $x.R.RouteMetric),('Source=' + $x.Source)) -Source 'Get-NetRoute'
     }
     if ($routeError) {
-        # The routes list is left out of the snapshot: the post-upgrade comparison then names it as not compared (#239).
-        $script:Data.Snapshot.Remove('Routes')
+        # The routes list is left out of the snapshot: the post-upgrade comparison then names it as not compared (#239, #478).
         Add-Result 'NETWORK_DEPENDENCY' 'StaticRoutes' 'MANUAL' 'Static routes could not be read completely' @($routeError, ('Routes found=' + $routes.Count)) -Recommendation 'Run "route print" and Get-NetRoute -PolicyStore PersistentStore by hand and document the persistent routes.' -Kind 'Finding' -Source 'Get-NetRoute'
     } elseif ($routes.Count -gt 0) {
         $activeOnly = @($routes | Where-Object { $_.Source -eq 'ActiveOnly' }).Count
@@ -319,6 +322,7 @@ function Invoke-NetworkCheck {
     } else {
         Add-Result 'NETWORK_DEPENDENCY' 'StaticRoutes' 'OK' 'No non-default persistent or manual routes' -Source 'Get-NetRoute'
     }
+    if (-not $routeError -and $script:Data.Snapshot) { $script:Data.Snapshot.Routes = @($routeTexts) }
 }
 
 function Invoke-PortsCheck {
