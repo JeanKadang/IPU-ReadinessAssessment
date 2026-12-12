@@ -55,10 +55,11 @@ function Invoke-ServicesCheck {
 
 function Invoke-TasksCheck {
     if (-not (Test-CommandAvailable 'Get-ScheduledTask')) {
-        Add-Result 'TASKS' 'ScheduledTasks' 'INFO' 'Get-ScheduledTask unavailable' -Source 'ScheduledTasks module'
+        # Not a clean result (#478): the tasks were not listed, and the snapshot gets no Tasks list.
+        Add-Result 'TASKS' 'ScheduledTasks' 'MANUAL' 'Get-ScheduledTask unavailable' -Recommendation 'List the scheduled tasks by hand (schtasks /query /fo list /v) and note the ones outside \Microsoft, with the account each runs as.' -Kind 'Finding' -Source 'ScheduledTasks module'
         return
     }
-    $named = @(); $perUser = 0
+    $named = @(); $perUser = 0; $taskNames = @()
     foreach ($t in @(Get-ScheduledTask -ErrorAction Stop | Where-Object { $_.TaskPath -notlike '\Microsoft\*' } | Sort-Object TaskPath,TaskName)) {
         $user = [string]$t.Principal.UserId
         if (-not $user) { $user = [string]$t.Principal.GroupId }
@@ -72,7 +73,7 @@ function Invoke-TasksCheck {
         # A task folder is named by whoever made it, often after the customer
         # or the product (GHSA-232q).
         foreach ($segment in @(([string]$t.TaskPath) -split '\\' | Where-Object { $_ })) { Add-RedactionLiteral $segment 'NAME' }
-        $script:Data.Snapshot.Tasks += $fullName
+        $taskNames += $fullName
         # Windows' own per-user feed tasks: one line for all of them (#214).
         if (Test-WindowsPerUserTask $fullName) { $perUser++; continue }
         $detail = @(('State=' + $t.State),('Action=' + $actions))
@@ -80,6 +81,8 @@ function Invoke-TasksCheck {
         Add-Result 'TASKS' $fullName 'INFO' ('RunAs=' + $user) $detail -Source 'Get-ScheduledTask'
         if ($user -and -not $isBuiltIn) { $named += ($fullName + ' (' + $user + ')') }
     }
+    # Only now, after every task was read (#478).
+    if ($script:Data.Snapshot) { $script:Data.Snapshot.Tasks = @($taskNames) }
     if ($perUser -gt 0) {
         Add-Result 'TASKS' 'WindowsPerUserTasks' 'INFO' ('Count=' + $perUser) 'User_Feed_Synchronization-{GUID}: created by Windows for each user who signed in; they run as that user.' -Recommendation 'Not relevant for the upgrade.' -Source 'Get-ScheduledTask'
     }

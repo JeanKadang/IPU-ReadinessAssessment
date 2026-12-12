@@ -405,6 +405,12 @@ Describe 'Get-CurrentListGap (#306)' {
         $gaps[0].List | Should -Be $List
         $gaps[0].Reason | Should -Be 'this run could not read it'
     }
+    It 'a list missing from the baseline gives no "new" or "lost" rows (#478)' {
+        $before = New-Snap @{ Services = @() }
+        $after = New-Snap @{ Services = @(); Hosts = @('10.9.9.9 app01'); Routes = @('10.50.0.0/16 via 10.20.30.1'); Tasks = @('\Example\Cleanup') }
+        $diff = Compare-IPUSnapshot $before $after
+        @($diff | Where-Object { $_.Item -match 'Hosts file|routes|Routes|tasks|Tasks' }).Count | Should -Be 0
+    }
     It 'a list whose source check did not complete in this run is a gap, even when present' {
         $runs = @([pscustomobject]@{ Id = 'network'; Outcome = 'TimedOut' })
         $gaps = @(Get-CurrentListGap (New-Snap @{ Routes = @('r1'); IPv4 = @('10.0.0.5') }) (New-Snap @{ Routes = @(); IPv4 = @() }) $runs)
