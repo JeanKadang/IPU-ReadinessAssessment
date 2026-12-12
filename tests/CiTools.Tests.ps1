@@ -95,7 +95,10 @@ Describe 'build/Invoke-Local.ps1 (#140)' {
         It 'the script takes the list from the command line with -File (#505)' {
             # The real binding: one string "Lint,Bogus" reaches the script and is refused by name, before anything runs.
             $exe = (Get-Process -Id $PID).Path
-            $out = & $exe -NoProfile -File (Join-Path $script:Build 'Invoke-Local.ps1') -Task 'Lint,Bogus' 2>&1 | Out-String
+            # Continue: with Stop, Windows PowerShell turns the child's error stream into an exception here.
+            $saved = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+            try { $out = & $exe -NoProfile -File (Join-Path $script:Build 'Invoke-Local.ps1') -Task 'Lint,Bogus' 2>&1 | Out-String }
+            finally { $ErrorActionPreference = $saved }
             $LASTEXITCODE | Should -Not -Be 0
             $out | Should -Match 'Unknown task: Bogus'
             $out | Should -Not -Match 'ValidateSet|Cannot validate argument'
