@@ -81,6 +81,25 @@ Describe 'build/Invoke-Local.ps1 (#140)' {
         It 'All together with a single task is still every task, once' {
             @(Resolve-LocalTask -Task 'Smoke', 'All').Count | Should -Be 4
         }
+        It 'a comma-separated string is a list, as "pwsh -File ... -Task Lint,Test,Smoke" passes it (#505)' {
+            @(Resolve-LocalTask -Task 'Lint,Test,Smoke') | Should -Be @('Lint', 'Test', 'Smoke')
+            @(Resolve-LocalTask -Task 'Test, Lint') | Should -Be @('Lint', 'Test')
+            @(Resolve-LocalTask -Task 'Smoke,Lint', 'Test') | Should -Be @('Lint', 'Test', 'Smoke')
+            @(Resolve-LocalTask -Task 'all') | Should -Be @('Lint', 'Test', 'Smoke', 'Sample')
+        }
+        It 'an unknown task is an error that names the allowed ones (#505)' {
+            { Resolve-LocalTask -Task 'Lint,Bogus' } | Should -Throw '*Unknown task: Bogus. Allowed: Lint, Test, Smoke, Sample, All.*'
+            { Resolve-LocalTask -Task 'Lint', 'Bogus' } | Should -Throw '*Unknown task: Bogus*'
+            { Resolve-LocalTask -Task ',' } | Should -Throw '*No task given*'
+        }
+        It 'the script takes the list from the command line with -File (#505)' {
+            # The real binding: one string "Lint,Bogus" reaches the script and is refused by name, before anything runs.
+            $exe = (Get-Process -Id $PID).Path
+            $out = & $exe -NoProfile -File (Join-Path $script:Build 'Invoke-Local.ps1') -Task 'Lint,Bogus' 2>&1 | Out-String
+            $LASTEXITCODE | Should -Not -Be 0
+            $out | Should -Match 'Unknown task: Bogus'
+            $out | Should -Not -Match 'ValidateSet|Cannot validate argument'
+        }
     }
     Context 'Get-CiToolVersion and Get-CiCoverageFloor' {
         It 'read the pinned version and the coverage floor from the workflow text' {
