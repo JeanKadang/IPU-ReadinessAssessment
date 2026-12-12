@@ -36,7 +36,7 @@ Describe 'Checks on a fake server: backup services tasks' -Skip:($env:OS -ne 'Wi
         It 'a writer that cannot be judged is INFO, counted once as MANUAL, and the check goes on (#476)' {
             $script:Fake.Native['vssadmin.exe'] = @{ Output = "Writer name: 'System Writer'`r`n   State: [1] Stable`r`n   Last error: Kein Fehler`r`nWriter name: 'SqlServerWriter'`r`n   State: [8] Failed`r`n   Last error: Retryable error" }
             $run = Invoke-TestCheck 'backup'
-            $run.Status | Should -Be 'Completed'
+            $run.Outcome | Should -Be 'Completed'
             (Get-Row 'BACKUP' 'VSS writer: System Writer')[0].Status | Should -Be 'INFO'
             (Get-Row 'BACKUP' 'VSS writer: SqlServerWriter')[0].Status | Should -Be 'ACTION'
             $m = (Get-Row 'BACKUP' 'VSSWritersUnclassified')[0]
@@ -49,7 +49,7 @@ Describe 'Checks on a fake server: backup services tasks' -Skip:($env:OS -ne 'Wi
         It 'a writer with an empty last error is not a clean result (#476)' {
             $script:Fake.Native['vssadmin.exe'] = @{ Output = "Writer name: 'System Writer'`r`n   State: [1] Stable`r`n   Last error: " }
             $run = Invoke-TestCheck 'backup'
-            $run.Status | Should -Be 'Completed'
+            $run.Outcome | Should -Be 'Completed'
             (Get-Row 'BACKUP' 'VSSWritersUnclassified')[0].Status | Should -Be 'MANUAL'
         }
         It 'a failed writer is an ACTION' {
