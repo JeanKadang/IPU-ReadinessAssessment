@@ -97,7 +97,7 @@ function New-RecommendationHtml {
         $label = 'Check'; $hint = 'read-only'
         if ($Row.CommandKind -eq 'Change') { $label = 'Change'; $hint = 'run in the change window' }
         $cmd = ConvertTo-HtmlText $Row.Command
-        $html += '<div class="cmd"><span class="ck ck-' + $label.ToLowerInvariant() + '" title="' + $hint + '">' + $label + '</span><code>' + $cmd + '</code><button type="button" class="copy" data-cmd="' + $cmd + '" aria-label="Copy the ' + $label.ToLowerInvariant() + ' command">Copy</button></div>'
+        $html += '<div class="cmd"><span class="ck ck-' + $label.ToLowerInvariant() + '" title="' + $hint + '">' + $label + '</span><code>' + $cmd + '</code><button type="button" class="copy" data-cmd="' + ($cmd -replace "`n", '&#10;') + '" aria-label="Copy the ' + $label.ToLowerInvariant() + ' command">Copy</button></div>'
     }
     if ($Row.PSObject.Properties['Link'] -and $Row.Link) {
         $title = $Row.LinkTitle; if (-not $title) { $title = $Row.Link }

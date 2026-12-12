@@ -929,6 +929,19 @@ function ConvertTo-SAField {
     return ((ConvertTo-CleanText $Value) -replace ';',',')
 }
 
+function ConvertTo-CleanCommand {
+    # A command keeps its lines (#483). ConvertTo-CleanText joins lines with
+    # " | ", which turned the diskpart steps for removing a recovery partition
+    # into one PowerShell pipeline. Line ends become LF, other control
+    # characters go, and space at the end of a line goes; the indent stays.
+    param([object]$Value)
+    if ($null -eq $Value) { return '' }
+    $s = ([string]$Value) -replace '\r\n?', "`n"
+    $s = $s -replace '[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]', ''
+    $lines = @($s -split "`n" | ForEach-Object { $_.TrimEnd() } | Where-Object { $_ -ne '' })
+    return ($lines -join "`n")
+}
+
 function Write-Swallowed {
     # Records an intentionally ignored failure of an optional query in the log,
     # so "not found" and "could not look" can be told apart afterwards.
@@ -1094,7 +1107,7 @@ function Add-Result {
         Details        = ($detailParts -join ' | ')
         Recommendation = (ConvertTo-CleanText $Recommendation)
         Source         = (ConvertTo-CleanText $Source)
-        Command        = (ConvertTo-CleanText $Command)
+        Command        = (ConvertTo-CleanCommand $Command)
         CommandKind    = $(if ($Command) { $CommandKind } else { '' })
         Link           = $Link
         LinkTitle      = $(if ($Link) { $(if ($LinkTitle) { ConvertTo-CleanText $LinkTitle } else { $Link }) } else { '' })
@@ -8039,7 +8052,7 @@ function New-RecommendationHtml {
         $label = 'Check'; $hint = 'read-only'
         if ($Row.CommandKind -eq 'Change') { $label = 'Change'; $hint = 'run in the change window' }
         $cmd = ConvertTo-HtmlText $Row.Command
-        $html += '<div class="cmd"><span class="ck ck-' + $label.ToLowerInvariant() + '" title="' + $hint + '">' + $label + '</span><code>' + $cmd + '</code><button type="button" class="copy" data-cmd="' + $cmd + '" aria-label="Copy the ' + $label.ToLowerInvariant() + ' command">Copy</button></div>'
+        $html += '<div class="cmd"><span class="ck ck-' + $label.ToLowerInvariant() + '" title="' + $hint + '">' + $label + '</span><code>' + $cmd + '</code><button type="button" class="copy" data-cmd="' + ($cmd -replace "`n", '&#10;') + '" aria-label="Copy the ' + $label.ToLowerInvariant() + ' command">Copy</button></div>'
     }
     if ($Row.PSObject.Properties['Link'] -and $Row.Link) {
         $title = $Row.LinkTitle; if (-not $title) { $title = $Row.Link }

@@ -415,6 +415,35 @@ Describe 'Commands and links with recommendations (#79)' {
             $h.Contains('data-cmd="icacls &quot;C:\R&quot; /grant:r x" aria-label="Copy the change command"') | Should -BeTrue
             $h.Contains('<a class="ext" href="https://learn.microsoft.com/a?b=1&amp;c=2" target="_blank" rel="noopener noreferrer">Doc &amp; more</a>') | Should -BeTrue
         }
+        It 'a command of several lines keeps its lines in the result, the JSON and the copy attribute (#483)' {
+            $script:Results.Clear()
+            $c = Get-RecommendationCommand 'RemoveRecoveryPartition' @{ Disk = 0; Partition = 3 }
+            Add-Result 'STORAGE' 'PartitionAfterC' 'WARNING' 'Yes' -Recommendation "Line one`r`nline two" -Command $c.Command -CommandKind $c.Kind
+            $row = $script:Results[0]
+            $lines = $row.Command -split "`n"
+            $lines.Count | Should -BeGreaterThan 8
+            $lines[0] | Should -Be 'reagentc /info'
+            $lines[2] | Should -Be 'diskpart'
+            $lines | Should -Contain '  select partition 3'
+            $row.Command | Should -Not -Match '\|'
+            $row.Command | Should -Not -Match "`r"
+            # Other fields are joined as before.
+            $row.Recommendation | Should -Be 'Line one | line two'
+            # JSON round trip.
+            $back = (ConvertTo-ReportJson ([pscustomobject]@{ Command = $row.Command }) | ConvertFrom-Json).Command
+            $back | Should -Be $row.Command
+            # HTML: lines in the code element, &#10; in the attribute the Copy button reads.
+            $h = New-RecommendationHtml $row
+            $h | Should -Match "<code>reagentc /info`nreagentc /disable`ndiskpart`n  select disk 0`n"
+            $h | Should -Match 'data-cmd="reagentc /info&#10;reagentc /disable&#10;diskpart&#10;  select disk 0&#10;  select partition 3&#10;'
+            ([regex]::Match($h, 'data-cmd="([^"]*)"').Groups[1].Value) | Should -Not -Match "`n"
+        }
+        It 'ConvertTo-CleanCommand: one line stays as it is; line ends, control characters and trailing space are cleaned (#483)' {
+            ConvertTo-CleanCommand 'Get-Volume -DriveLetter C | Format-List' | Should -Be 'Get-Volume -DriveLetter C | Format-List'
+            ConvertTo-CleanCommand "a  `r`n  b`t`rc`n`n" | Should -Be "a`n  b`nc"
+            ConvertTo-CleanCommand ("x" + [char]7 + "y") | Should -Be 'xy'
+            ConvertTo-CleanCommand $null | Should -Be ''
+        }
         It 'shows only the text when there is no command or link' {
             New-RecommendationHtml ([pscustomobject]@{ Recommendation = 'Plain' }) | Should -Be 'Plain'
         }
