@@ -212,9 +212,18 @@ Describe 'Check data owners: the lists of the snapshot (#360)' {
     It 'baseline creates every declared list' {
         foreach ($list in $script:SnapshotListOwners.Keys) {
             # Features is added only when the inventory was read (#361): not seeded.
-            if ($list -in @('Gpos', 'Groups', 'Shares', 'Uac', 'Ou', 'Nla', 'PortOwners', 'Features')) { continue }
+            # Hosts, Routes and Tasks likewise, by their own checks (#478).
+            if ($list -in @('Gpos', 'Groups', 'Shares', 'Uac', 'Ou', 'Nla', 'PortOwners', 'Features', 'Hosts', 'Routes', 'Tasks')) { continue }
             $script:Writes['baseline'].Seeds | Should -Contain $list -Because ('baseline seeds Snapshot.' + $list + ' empty so a failed check leaves the list empty, which CheckRuns then flags')
         }
+    }
+}
+
+Describe 'Hosts, Routes and Tasks are created only when they were read (#478)' {
+    It 'baseline does not seed <List>, and its owner writes it' -TestCases @(@{ List = 'Hosts' }, @{ List = 'Routes' }, @{ List = 'Tasks' }) {
+        param($List)
+        $script:Writes['baseline'].Seeds | Should -Not -Contain $List -Because 'a list seeded empty cannot be told from a list that was read and is empty'
+        $script:Writes[$script:SnapshotListOwners[$List].Owner].Lists | Should -Contain $List
     }
 }
 

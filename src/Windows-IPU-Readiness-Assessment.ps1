@@ -1996,15 +1996,52 @@ function Invoke-NativeCapture {
 }
 
 function Invoke-NativeTreeKill {
+    # Stops a process and its children with taskkill (#481). taskkill's own
+    # output is captured and logged: started with Start-Process -NoNewWindow
+    # it wrote "SUCCESS: ..." into the output of this script, ahead of the
+    # result line Server Automation reads. It gets 15 seconds; its exit code
+    # is read from the Process object (#66). Returns an object with ExitCode
+    # ($null when taskkill did not start or did not end), or nothing.
     param([int]$ProcessId)
     $taskkill = Join-Path $env:windir 'System32\taskkill.exe'
-    if (Test-Path -LiteralPath $taskkill) {
-        # SilentlyContinue: a failure to start taskkill is seen as a process that is still running (Get-NativeKillOutcome).
-        $p = Start-Process -FilePath $taskkill -ArgumentList @('/PID',[string]$ProcessId,'/T','/F') -PassThru -NoNewWindow -Wait -ErrorAction SilentlyContinue
-        return $p
+    if (-not (Test-Path -LiteralPath $taskkill)) {
+        # SilentlyContinue: The process may already have ended; Get-NativeKillOutcome checks what is left.
+        Stop-Process -Id $ProcessId -Force -ErrorAction SilentlyContinue
+        return
     }
-    # SilentlyContinue: The process may already have ended; Get-NativeKillOutcome checks what is left.
-    Stop-Process -Id $ProcessId -Force -ErrorAction SilentlyContinue
+    $result = [pscustomobject]@{ ExitCode = $null }
+    $kill = $null
+    try {
+        $psi = New-Object System.Diagnostics.ProcessStartInfo
+        $psi.FileName = $taskkill
+        $psi.Arguments = '/PID ' + [string]$ProcessId + ' /T /F'
+        $psi.UseShellExecute = $false
+        $psi.CreateNoWindow = $true
+        $psi.RedirectStandardOutput = $true
+        $psi.RedirectStandardError = $true
+        $kill = New-Object System.Diagnostics.Process
+        $kill.StartInfo = $psi
+        $null = $kill.Start()
+        $out = $kill.StandardOutput.ReadToEndAsync()
+        $err = $kill.StandardError.ReadToEndAsync()
+        if ($kill.WaitForExit(15000)) {
+            $kill.WaitForExit()
+            $result.ExitCode = $kill.ExitCode
+        } else {
+            Write-AssessmentLog 'WARNING' 'KILL' ('taskkill did not end within 15 seconds for process ' + $ProcessId)
+            try { $kill.Kill() } catch { Write-Swallowed $_ }
+        }
+        $text = ''
+        try { if ([System.Threading.Tasks.Task]::WaitAll([System.Threading.Tasks.Task[]]@($out, $err), 5000)) { $text = (([string]$out.Result) + ' ' + ([string]$err.Result)) } } catch { Write-Swallowed $_ }
+        $text = ($text -replace '\s+', ' ').Trim()
+        if ($text) { Write-AssessmentLog 'INFO' 'KILL' ('taskkill: ' + $text) }
+    } catch {
+        # A taskkill that cannot start is seen as a process that is still running (Get-NativeKillOutcome).
+        Write-Swallowed $_
+    } finally {
+        if ($kill) { try { $kill.Dispose() } catch { Write-Swallowed $_ } }
+    }
+    return $result
 }
 
 # How many uninstall entries the last Get-InstalledApplication could not read.
@@ -3858,6 +3895,14 @@ function Get-BaselineReleaseText {
     return ''
 }
 
+function Test-BaselineComparable {
+    # Pure (#480): can the snapshots be compared at all? Not when the file is
+    # not a Pre result of this server (BaselineValid) or has no snapshot
+    # (BaselineSnapshot): a comparison would then only produce false rows.
+    param([object[]]$CoverageRows)
+    return (@($CoverageRows | Where-Object { $_ -and @('BaselineValid', 'BaselineSnapshot') -contains [string]$_.Item }).Count -eq 0)
+}
+
 function Get-BaselineCoverageRow {
     # Pure (#239): what the post-upgrade comparison could NOT compare, as rows
     # to report. No rows means every list was compared against a baseline that
@@ -3865,11 +3910,19 @@ function Get-BaselineCoverageRow {
     param($Baseline, [string]$ComputerName, [string]$TargetDisplayName)
     $rows = New-Object System.Collections.Generic.List[object]
     $add = { param($item, $value, $details, $rec) $rows.Add([pscustomobject]@{ Status='MANUAL'; Item=$item; Value=$value; Details=$details; Recommendation=$rec }) }
-    if ($Baseline.PSObject.Properties['Schema'] -and $Baseline.Schema -ne 'IPU-Assessment/1') {
-        & $add 'BaselineValid' 'The pre-upgrade file is not an assessment result this script reads' ('Schema=' + $Baseline.Schema) 'Use the *-IPU-Assessment.json written by a Pre run on this server.'
+    # A file without Schema or Mode is not a Pre result either (#480): every
+    # version of the result format writes both (ADR 0006).
+    if ($Baseline -isnot [System.Management.Automation.PSCustomObject]) {
+        & $add 'BaselineValid' 'The pre-upgrade file is not an assessment result this script reads' 'The file does not hold one JSON object' 'Use the *-IPU-Assessment.json written by a Pre run on this server.'
+        return $rows.ToArray()
     }
-    if ($Baseline.PSObject.Properties['Mode'] -and $Baseline.Mode -ne 'Pre') {
-        & $add 'BaselineValid' 'The pre-upgrade file was not written by a Pre run' ('Mode=' + $Baseline.Mode) 'Use the *-IPU-Assessment.json written by a Pre run before the upgrade.'
+    $schema = '(none)'; if ($Baseline.PSObject.Properties['Schema']) { $schema = [string]$Baseline.Schema }
+    if ($schema -ne 'IPU-Assessment/1') {
+        & $add 'BaselineValid' 'The pre-upgrade file is not an assessment result this script reads' ('Schema=' + $schema) 'Use the *-IPU-Assessment.json written by a Pre run on this server.'
+    }
+    $mode = '(none)'; if ($Baseline.PSObject.Properties['Mode']) { $mode = [string]$Baseline.Mode }
+    if ($mode -ne 'Pre') {
+        & $add 'BaselineValid' 'The pre-upgrade file was not written by a Pre run' ('Mode=' + $mode) 'Use the *-IPU-Assessment.json written by a Pre run before the upgrade.'
     }
     if ($ComputerName -and $Baseline.PSObject.Properties['ComputerName'] -and $Baseline.ComputerName -and ([string]$Baseline.ComputerName -ine $ComputerName)) {
         & $add 'BaselineValid' 'The pre-upgrade file is from another server' ('Baseline=' + $Baseline.ComputerName + ', this server=' + $ComputerName) 'Compare against the Pre result of this server.'
@@ -3926,7 +3979,14 @@ function Compare-IPUSnapshot {
     $make = { param($st,$item,$val,$det,$rec) [pscustomobject]@{ Status=$st; Item=$item; Value=$val; Details=$det; Recommendation=$rec } }
 
     $nowRunning = @{}
-    foreach ($s in @($After.Services)) { $nowRunning[(ConvertTo-ServiceBaseName ([string]$s.Name))] = $s }
+    # A per-user service is listed twice under one base name: the template
+    # (stopped) and one instance per signed-in user. A running entry wins,
+    # whatever the order (#479).
+    foreach ($s in @($After.Services)) {
+        $key = ConvertTo-ServiceBaseName ([string]$s.Name)
+        if ($nowRunning.ContainsKey($key) -and [string]$nowRunning[$key].State -eq 'Running') { continue }
+        $nowRunning[$key] = $s
+    }
     $stopped = @(); $missing = @(); $disabled = @(); $expected = @()
     $explainedSvc = @()   # services whose ports are explained by the change
     foreach ($s in @($Before.Services | Where-Object { $_.StartMode -eq 'Auto' -and $_.State -eq 'Running' })) {
@@ -3943,6 +4003,9 @@ function Compare-IPUSnapshot {
         if ($now.State -eq 'Running') { continue }
         $text = $base + ' (' + $now.State + ', ' + $now.StartMode + ')'
         if ([string]$now.StartMode -eq 'Disabled') { $disabled += $text; $explainedSvc += $base }
+        # The instance ran for the user who was signed in before the upgrade;
+        # an unattended run afterwards sees only the stopped template (#479).
+        elseif ($base -ne [string]$s.Name) { $expected += ($base + ' (per-user service, runs only while a user is signed in)') }
         elseif ([string]$now.StartMode -eq 'Manual' -and $script:ExpectedManualServices -contains $base) { $expected += ($text + ' - starts on demand in newer Windows'); $explainedSvc += $base }
         else { $stopped += $text }
     }
@@ -5711,7 +5774,10 @@ function Invoke-BaselineCheck {
     $script:Data.Snapshot = @{
         Services = @($script:Data.Services | ForEach-Object { [pscustomobject]@{ Name=[string]$_.Name; State=[string]$_.State; StartMode=[string]$_.StartMode } })
         Apps     = @($script:Data.Apps | ForEach-Object { [pscustomobject]@{ Name=$_.Name; Version=$_.Version } })
-        Ports = @(); Routes = @(); IPv4 = @(); Dns = @(); Adapters = @(); Hosts = @(); Tasks = @()
+        # Hosts, Routes and Tasks are added by their checks, and only after a
+        # read that worked (#478, like Features in #361): an empty list here
+        # would read as "nothing there" in the post-upgrade comparison.
+        Ports = @(); IPv4 = @(); Dns = @(); Adapters = @()
         Printers = @(); PrinterPorts = @(); PrinterDrivers = @()
     }
     # The list is added only when the inventory was read (#361). A list that was
@@ -7110,13 +7176,16 @@ function Invoke-NetworkCheck {
     $hostsDomain = ''
     if ($script:Data.CS -and $script:Data.CS.PartOfDomain) { $hostsDomain = [string]$script:Data.CS.Domain }
     $hostsJudged = Get-HostsEntryDecision -Lines $hostsLines -FileExists $hostsExists -ReadError $hostsError -ComputerName $script:ComputerName -DomainName $hostsDomain -DomainControllers @()
+    $hostsTexts = @()
     foreach ($e in @($hostsJudged.Entries)) {
-        $script:Data.Snapshot.Hosts += $e.Text
+        $hostsTexts += $e.Text
         Add-Result 'NETWORK_DEPENDENCY' ('Hosts line ' + $e.LineNo) $e.Status $e.Value $e.Details -Recommendation $e.Recommendation -Source $hostsPath
     }
     $hostsDetails = $hostsJudged.Details
     if ($hostsJudged.State -eq 'Entries') { $hostsDetails = $hostsPath }
     Add-Result 'NETWORK_DEPENDENCY' 'HostsFile' $hostsJudged.Status $hostsJudged.Value $hostsDetails -Recommendation $hostsJudged.Recommendation -Source $hostsPath
+    # A file that could not be read leaves the list out; a missing or empty file is an empty list (#478).
+    if (-not $hostsError -and $script:Data.Snapshot) { $script:Data.Snapshot.Hosts = @($hostsTexts) }
 
     # Static routes - persistent and active manual (NetMgmt), excluding defaults.
     if (-not (Test-CommandAvailable 'Get-NetRoute')) {
@@ -7141,13 +7210,13 @@ function Invoke-NetworkCheck {
         $k = [string]$r.DestinationPrefix + '|' + $r.NextHop + '|' + $r.InterfaceIndex
         if (-not $seen.ContainsKey($k)) { $seen[$k] = $true; $routes += [pscustomobject]@{ R=$r; Source='ActiveOnly' } }
     }
+    $routeTexts = @()
     foreach ($x in $routes) {
-        $script:Data.Snapshot.Routes += ([string]$x.R.DestinationPrefix + ' via ' + $x.R.NextHop)
+        $routeTexts += ([string]$x.R.DestinationPrefix + ' via ' + $x.R.NextHop)
         Add-Result 'NETWORK_DEPENDENCY' ('Route ' + $x.R.DestinationPrefix) 'INFO' ('NextHop=' + $x.R.NextHop) @(('Interface=' + $x.R.InterfaceAlias),('Metric=' + $x.R.RouteMetric),('Source=' + $x.Source)) -Source 'Get-NetRoute'
     }
     if ($routeError) {
-        # The routes list is left out of the snapshot: the post-upgrade comparison then names it as not compared (#239).
-        $script:Data.Snapshot.Remove('Routes')
+        # The routes list is left out of the snapshot: the post-upgrade comparison then names it as not compared (#239, #478).
         Add-Result 'NETWORK_DEPENDENCY' 'StaticRoutes' 'MANUAL' 'Static routes could not be read completely' @($routeError, ('Routes found=' + $routes.Count)) -Recommendation 'Run "route print" and Get-NetRoute -PolicyStore PersistentStore by hand and document the persistent routes.' -Kind 'Finding' -Source 'Get-NetRoute'
     } elseif ($routes.Count -gt 0) {
         $activeOnly = @($routes | Where-Object { $_.Source -eq 'ActiveOnly' }).Count
@@ -7155,6 +7224,7 @@ function Invoke-NetworkCheck {
     } else {
         Add-Result 'NETWORK_DEPENDENCY' 'StaticRoutes' 'OK' 'No non-default persistent or manual routes' -Source 'Get-NetRoute'
     }
+    if (-not $routeError -and $script:Data.Snapshot) { $script:Data.Snapshot.Routes = @($routeTexts) }
 }
 
 function Invoke-PortsCheck {
@@ -7821,10 +7891,11 @@ function Invoke-ServicesCheck {
 
 function Invoke-TasksCheck {
     if (-not (Test-CommandAvailable 'Get-ScheduledTask')) {
-        Add-Result 'TASKS' 'ScheduledTasks' 'INFO' 'Get-ScheduledTask unavailable' -Source 'ScheduledTasks module'
+        # Not a clean result (#478): the tasks were not listed, and the snapshot gets no Tasks list.
+        Add-Result 'TASKS' 'ScheduledTasks' 'MANUAL' 'Get-ScheduledTask unavailable' -Recommendation 'List the scheduled tasks by hand (schtasks /query /fo list /v) and note the ones outside \Microsoft, with the account each runs as.' -Kind 'Finding' -Source 'ScheduledTasks module'
         return
     }
-    $named = @(); $perUser = 0
+    $named = @(); $perUser = 0; $taskNames = @()
     foreach ($t in @(Get-ScheduledTask -ErrorAction Stop | Where-Object { $_.TaskPath -notlike '\Microsoft\*' } | Sort-Object TaskPath,TaskName)) {
         $user = [string]$t.Principal.UserId
         if (-not $user) { $user = [string]$t.Principal.GroupId }
@@ -7838,7 +7909,7 @@ function Invoke-TasksCheck {
         # A task folder is named by whoever made it, often after the customer
         # or the product (GHSA-232q).
         foreach ($segment in @(([string]$t.TaskPath) -split '\\' | Where-Object { $_ })) { Add-RedactionLiteral $segment 'NAME' }
-        $script:Data.Snapshot.Tasks += $fullName
+        $taskNames += $fullName
         # Windows' own per-user feed tasks: one line for all of them (#214).
         if (Test-WindowsPerUserTask $fullName) { $perUser++; continue }
         $detail = @(('State=' + $t.State),('Action=' + $actions))
@@ -7846,6 +7917,8 @@ function Invoke-TasksCheck {
         Add-Result 'TASKS' $fullName 'INFO' ('RunAs=' + $user) $detail -Source 'Get-ScheduledTask'
         if ($user -and -not $isBuiltIn) { $named += ($fullName + ' (' + $user + ')') }
     }
+    # Only now, after every task was read (#478).
+    if ($script:Data.Snapshot) { $script:Data.Snapshot.Tasks = @($taskNames) }
     if ($perUser -gt 0) {
         Add-Result 'TASKS' 'WindowsPerUserTasks' 'INFO' ('Count=' + $perUser) 'User_Feed_Synchronization-{GUID}: created by Windows for each user who signed in; they run as that user.' -Recommendation 'Not relevant for the upgrade.' -Source 'Get-ScheduledTask'
     }
@@ -8697,6 +8770,18 @@ function Invoke-PostUpgradeComparison {
             Add-Result 'POST_UPGRADE' 'Baseline' 'MANUAL' 'The pre-upgrade result is redacted' $script:BaselinePath -Recommendation 'A redacted result has its names and addresses replaced, so it cannot be compared with this server. Keep an unredacted pre-upgrade run (without -RedactReport) as the baseline and redact only copies you share.' -Source 'File check'
             return
         }
+        # What the comparison cannot cover (#239): an empty or partial baseline,
+        # a SPECIAL short report, a check that did not complete, a baseline
+        # taken after the upgrade. "Comparison OK" only when nothing is left out.
+        $coverage = @(Get-BaselineCoverageRow $baseline $script:ComputerName (Get-ReleaseDisplayName $TargetServerVersion))
+        foreach ($c in $coverage) { Add-Result 'POST_UPGRADE' $c.Item $c.Status $c.Value $c.Details -Recommendation $c.Recommendation -Kind 'Finding' -Source 'Pre-upgrade result' }
+        # Not a Pre result of this server, or no snapshot in it (#480): nothing
+        # is compared. Every difference would be a false one.
+        # The MANUAL rows above say why and what to do.
+        if (-not (Test-BaselineComparable $coverage)) {
+            Write-AssessmentLog 'WARNING' 'POSTCOMPARE' ('Nothing compared: the pre-upgrade file cannot be used: ' + $script:BaselinePath)
+            return
+        }
         Add-Result 'POST_UPGRADE' 'Baseline' 'INFO' ('Pre-upgrade run ' + $baseline.Completed + ' (collector ' + $baseline.CollectorVersion + ')') @(('Overall then=' + $baseline.Overall),('OS then=' + $baseline.Facts.CurrentOS)) -Source $script:BaselinePath
         if ($baseline.Partial) {
             Add-Result 'POST_UPGRADE' 'BaselineComplete' 'WARNING' 'The pre-upgrade result was a partial (checkpoint) report' '' -Recommendation 'The snapshot data is still complete (it is collected by the fast checks); only the slow checks were missing.' -Kind 'Observation' -Source $script:BaselinePath
@@ -8709,11 +8794,6 @@ function Invoke-PostUpgradeComparison {
             if ($listener -and (@($listener.Details) -join ' ') -match 'NLA=(\d)') { $before | Add-Member -NotePropertyName Nla -NotePropertyValue $(if ($Matches[1] -eq '0') { 'Off' } else { 'On' }) -Force }
         }
         if ($before -and $before.PSObject.Properties['Nla']) { $script:Data.NlaBefore = [string]$before.Nla }
-        # What the comparison cannot cover (#239): an empty or partial baseline,
-        # a SPECIAL short report, a check that did not complete, a baseline
-        # taken after the upgrade. "Comparison OK" only when nothing is left out.
-        $coverage = @(Get-BaselineCoverageRow $baseline $script:ComputerName (Get-ReleaseDisplayName $TargetServerVersion))
-        foreach ($c in $coverage) { Add-Result 'POST_UPGRADE' $c.Item $c.Status $c.Value $c.Details -Recommendation $c.Recommendation -Kind 'Finding' -Source 'Pre-upgrade result' }
         # And what THIS run could not read (#306): such a list is left out of
         # the comparison, not read as empty, which would call every entry lost.
         $after = [pscustomobject]$script:Data.Snapshot

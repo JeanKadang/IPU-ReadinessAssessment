@@ -387,6 +387,23 @@ Describe 'Checks on a fake server: platform storage network' -Skip:($env:OS -ne 
             $row.Value | Should -Match 'could not be read'
             $row.Details | Should -Match 'denied'
             (Get-Row 'NETWORK_DEPENDENCY' 'StaticRoutes').Count | Should -Be 1
+            # No list, so the Post comparison names a gap and no entry counts as lost (#478).
+            $script:Data.Snapshot.ContainsKey('Hosts') | Should -BeFalse
+            $script:Data.Snapshot.ContainsKey('Routes') | Should -BeTrue
+            @(Get-CurrentListGap ([pscustomobject]@{ Hosts = @('10.9.9.9 app01') }) $script:Data.Snapshot @()).Count | Should -Be 1
+        }
+        It 'without Get-NetRoute the snapshot has no Routes list (#478)' {
+            $script:Fake.MissingCommands += 'Get-NetRoute'
+            (Invoke-TestCheck 'network').Outcome | Should -Be 'Completed'
+            (Get-Row 'NETWORK_DEPENDENCY' 'StaticRoutes')[0].Status | Should -Be 'MANUAL'
+            $script:Data.Snapshot.ContainsKey('Routes') | Should -BeFalse
+            $script:Data.Snapshot.ContainsKey('Hosts') | Should -BeTrue
+            $gaps = @(Get-CurrentListGap ([pscustomobject]@{ Routes = @('10.50.0.0/16 via 10.20.30.1') }) $script:Data.Snapshot @())
+            ($gaps | ForEach-Object { $_.List }) -join ',' | Should -Be 'Routes'
+        }
+        It 'the baseline check adds no Hosts, Routes or Tasks list by itself (#478)' {
+            Reset-FakeServerKeep
+            foreach ($list in 'Hosts', 'Routes', 'Tasks') { $script:Data.Snapshot.ContainsKey($list) | Should -BeFalse -Because $list }
         }
         It 'a missing hosts file is not reported as "no active entries" (#412)' {
             $hosts = Join-Path $env:SystemRoot 'System32\drivers\etc\hosts'
