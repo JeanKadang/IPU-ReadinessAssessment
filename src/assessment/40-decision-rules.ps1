@@ -1534,6 +1534,14 @@ function Get-BaselineReleaseText {
     return ''
 }
 
+function Test-BaselineComparable {
+    # Pure (#480): can the snapshots be compared at all? Not when the file is
+    # not a Pre result of this server (BaselineValid) or has no snapshot
+    # (BaselineSnapshot): a comparison would then only produce false rows.
+    param([object[]]$CoverageRows)
+    return (@($CoverageRows | Where-Object { $_ -and @('BaselineValid', 'BaselineSnapshot') -contains [string]$_.Item }).Count -eq 0)
+}
+
 function Get-BaselineCoverageRow {
     # Pure (#239): what the post-upgrade comparison could NOT compare, as rows
     # to report. No rows means every list was compared against a baseline that
@@ -1541,11 +1549,19 @@ function Get-BaselineCoverageRow {
     param($Baseline, [string]$ComputerName, [string]$TargetDisplayName)
     $rows = New-Object System.Collections.Generic.List[object]
     $add = { param($item, $value, $details, $rec) $rows.Add([pscustomobject]@{ Status='MANUAL'; Item=$item; Value=$value; Details=$details; Recommendation=$rec }) }
-    if ($Baseline.PSObject.Properties['Schema'] -and $Baseline.Schema -ne 'IPU-Assessment/1') {
-        & $add 'BaselineValid' 'The pre-upgrade file is not an assessment result this script reads' ('Schema=' + $Baseline.Schema) 'Use the *-IPU-Assessment.json written by a Pre run on this server.'
+    # A file without Schema or Mode is not a Pre result either (#480): every
+    # version of the result format writes both (ADR 0006).
+    if ($Baseline -isnot [System.Management.Automation.PSCustomObject]) {
+        & $add 'BaselineValid' 'The pre-upgrade file is not an assessment result this script reads' 'The file does not hold one JSON object' 'Use the *-IPU-Assessment.json written by a Pre run on this server.'
+        return $rows.ToArray()
     }
-    if ($Baseline.PSObject.Properties['Mode'] -and $Baseline.Mode -ne 'Pre') {
-        & $add 'BaselineValid' 'The pre-upgrade file was not written by a Pre run' ('Mode=' + $Baseline.Mode) 'Use the *-IPU-Assessment.json written by a Pre run before the upgrade.'
+    $schema = '(none)'; if ($Baseline.PSObject.Properties['Schema']) { $schema = [string]$Baseline.Schema }
+    if ($schema -ne 'IPU-Assessment/1') {
+        & $add 'BaselineValid' 'The pre-upgrade file is not an assessment result this script reads' ('Schema=' + $schema) 'Use the *-IPU-Assessment.json written by a Pre run on this server.'
+    }
+    $mode = '(none)'; if ($Baseline.PSObject.Properties['Mode']) { $mode = [string]$Baseline.Mode }
+    if ($mode -ne 'Pre') {
+        & $add 'BaselineValid' 'The pre-upgrade file was not written by a Pre run' ('Mode=' + $mode) 'Use the *-IPU-Assessment.json written by a Pre run before the upgrade.'
     }
     if ($ComputerName -and $Baseline.PSObject.Properties['ComputerName'] -and $Baseline.ComputerName -and ([string]$Baseline.ComputerName -ine $ComputerName)) {
         & $add 'BaselineValid' 'The pre-upgrade file is from another server' ('Baseline=' + $Baseline.ComputerName + ', this server=' + $ComputerName) 'Compare against the Pre result of this server.'

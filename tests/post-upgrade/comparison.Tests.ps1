@@ -214,6 +214,37 @@ Describe 'Post-upgrade comparison: expected changes and NLA (#158)' {
     }
 }
 
+Describe 'Baseline validity (#480)' {
+    BeforeAll {
+        function New-Base([hashtable]$Extra = @{}, [string[]]$Without = @()) {
+            $o = [ordered]@{ Schema = 'IPU-Assessment/1'; Mode = 'Pre'; ComputerName = 'SRV01'; Snapshot = [pscustomobject]@{ Services = @() } }
+            foreach ($k in $Extra.Keys) { $o[$k] = $Extra[$k] }
+            foreach ($k in $Without) { $o.Remove($k) }
+            [pscustomobject]$o
+        }
+        function Get-Valid($Baseline) { @(Get-BaselineCoverageRow $Baseline 'SRV01' 'Windows Server 2022' | Where-Object { $_.Item -eq 'BaselineValid' }) }
+    }
+    It 'a Pre result of this server with the known schema is valid' { (Get-Valid (New-Base)).Count | Should -Be 0 }
+    It 'a missing Schema is not valid' { (Get-Valid (New-Base -Without 'Schema'))[0].Details | Should -Be 'Schema=(none)' }
+    It 'a missing Mode is not valid' { (Get-Valid (New-Base -Without 'Mode'))[0].Details | Should -Be 'Mode=(none)' }
+    It 'another schema, another mode and another server are each named' {
+        (Get-Valid (New-Base @{ Schema = 'Other/1' })).Count | Should -Be 1
+        (Get-Valid (New-Base @{ Mode = 'Post' })).Count | Should -Be 1
+        (Get-Valid (New-Base @{ ComputerName = 'SRV02' })).Count | Should -Be 1
+        (Get-Valid (New-Base @{ Schema = 'Other/1'; Mode = 'Post'; ComputerName = 'SRV02' })).Count | Should -Be 3
+    }
+    It 'something that is not one JSON object is not valid: <Name>' -TestCases @(@{ Name = 'array'; Value = @(1, 2) }, @{ Name = 'text'; Value = 'text' }, @{ Name = 'nothing'; Value = $null }) {
+        param($Name, $Value)
+        (Get-Valid $Value).Count | Should -Be 1 -Because $Name
+    }
+    It 'Test-BaselineComparable: only validity and a missing snapshot stop the comparison' {
+        Test-BaselineComparable @() | Should -BeTrue
+        Test-BaselineComparable @([pscustomobject]@{ Item = 'BaselineCoverage' }, [pscustomobject]@{ Item = 'BaselineAfterUpgrade' }) | Should -BeTrue
+        Test-BaselineComparable @([pscustomobject]@{ Item = 'BaselineValid' }) | Should -BeFalse
+        Test-BaselineComparable @([pscustomobject]@{ Item = 'BaselineCoverage' }, [pscustomobject]@{ Item = 'BaselineSnapshot' }) | Should -BeFalse
+    }
+}
+
 Describe 'Post-upgrade comparison: per-user service template (#479)' {
     BeforeAll {
         function New-Svc([string]$Name, [string]$State, [string]$Mode) { [pscustomobject]@{ Name = $Name; State = $State; StartMode = $Mode } }

@@ -3858,6 +3858,14 @@ function Get-BaselineReleaseText {
     return ''
 }
 
+function Test-BaselineComparable {
+    # Pure (#480): can the snapshots be compared at all? Not when the file is
+    # not a Pre result of this server (BaselineValid) or has no snapshot
+    # (BaselineSnapshot): a comparison would then only produce false rows.
+    param([object[]]$CoverageRows)
+    return (@($CoverageRows | Where-Object { $_ -and @('BaselineValid', 'BaselineSnapshot') -contains [string]$_.Item }).Count -eq 0)
+}
+
 function Get-BaselineCoverageRow {
     # Pure (#239): what the post-upgrade comparison could NOT compare, as rows
     # to report. No rows means every list was compared against a baseline that
@@ -3865,11 +3873,19 @@ function Get-BaselineCoverageRow {
     param($Baseline, [string]$ComputerName, [string]$TargetDisplayName)
     $rows = New-Object System.Collections.Generic.List[object]
     $add = { param($item, $value, $details, $rec) $rows.Add([pscustomobject]@{ Status='MANUAL'; Item=$item; Value=$value; Details=$details; Recommendation=$rec }) }
-    if ($Baseline.PSObject.Properties['Schema'] -and $Baseline.Schema -ne 'IPU-Assessment/1') {
-        & $add 'BaselineValid' 'The pre-upgrade file is not an assessment result this script reads' ('Schema=' + $Baseline.Schema) 'Use the *-IPU-Assessment.json written by a Pre run on this server.'
+    # A file without Schema or Mode is not a Pre result either (#480): every
+    # version of the result format writes both (ADR 0006).
+    if ($Baseline -isnot [System.Management.Automation.PSCustomObject]) {
+        & $add 'BaselineValid' 'The pre-upgrade file is not an assessment result this script reads' 'The file does not hold one JSON object' 'Use the *-IPU-Assessment.json written by a Pre run on this server.'
+        return $rows.ToArray()
     }
-    if ($Baseline.PSObject.Properties['Mode'] -and $Baseline.Mode -ne 'Pre') {
-        & $add 'BaselineValid' 'The pre-upgrade file was not written by a Pre run' ('Mode=' + $Baseline.Mode) 'Use the *-IPU-Assessment.json written by a Pre run before the upgrade.'
+    $schema = '(none)'; if ($Baseline.PSObject.Properties['Schema']) { $schema = [string]$Baseline.Schema }
+    if ($schema -ne 'IPU-Assessment/1') {
+        & $add 'BaselineValid' 'The pre-upgrade file is not an assessment result this script reads' ('Schema=' + $schema) 'Use the *-IPU-Assessment.json written by a Pre run on this server.'
+    }
+    $mode = '(none)'; if ($Baseline.PSObject.Properties['Mode']) { $mode = [string]$Baseline.Mode }
+    if ($mode -ne 'Pre') {
+        & $add 'BaselineValid' 'The pre-upgrade file was not written by a Pre run' ('Mode=' + $mode) 'Use the *-IPU-Assessment.json written by a Pre run before the upgrade.'
     }
     if ($ComputerName -and $Baseline.PSObject.Properties['ComputerName'] -and $Baseline.ComputerName -and ([string]$Baseline.ComputerName -ine $ComputerName)) {
         & $add 'BaselineValid' 'The pre-upgrade file is from another server' ('Baseline=' + $Baseline.ComputerName + ', this server=' + $ComputerName) 'Compare against the Pre result of this server.'
@@ -8717,6 +8733,18 @@ function Invoke-PostUpgradeComparison {
             Add-Result 'POST_UPGRADE' 'Baseline' 'MANUAL' 'The pre-upgrade result is redacted' $script:BaselinePath -Recommendation 'A redacted result has its names and addresses replaced, so it cannot be compared with this server. Keep an unredacted pre-upgrade run (without -RedactReport) as the baseline and redact only copies you share.' -Source 'File check'
             return
         }
+        # What the comparison cannot cover (#239): an empty or partial baseline,
+        # a SPECIAL short report, a check that did not complete, a baseline
+        # taken after the upgrade. "Comparison OK" only when nothing is left out.
+        $coverage = @(Get-BaselineCoverageRow $baseline $script:ComputerName (Get-ReleaseDisplayName $TargetServerVersion))
+        foreach ($c in $coverage) { Add-Result 'POST_UPGRADE' $c.Item $c.Status $c.Value $c.Details -Recommendation $c.Recommendation -Kind 'Finding' -Source 'Pre-upgrade result' }
+        # Not a Pre result of this server, or no snapshot in it (#480): nothing
+        # is compared. Every difference would be a false one.
+        # The MANUAL rows above say why and what to do.
+        if (-not (Test-BaselineComparable $coverage)) {
+            Write-AssessmentLog 'WARNING' 'POSTCOMPARE' ('Nothing compared: the pre-upgrade file cannot be used: ' + $script:BaselinePath)
+            return
+        }
         Add-Result 'POST_UPGRADE' 'Baseline' 'INFO' ('Pre-upgrade run ' + $baseline.Completed + ' (collector ' + $baseline.CollectorVersion + ')') @(('Overall then=' + $baseline.Overall),('OS then=' + $baseline.Facts.CurrentOS)) -Source $script:BaselinePath
         if ($baseline.Partial) {
             Add-Result 'POST_UPGRADE' 'BaselineComplete' 'WARNING' 'The pre-upgrade result was a partial (checkpoint) report' '' -Recommendation 'The snapshot data is still complete (it is collected by the fast checks); only the slow checks were missing.' -Kind 'Observation' -Source $script:BaselinePath
@@ -8729,11 +8757,6 @@ function Invoke-PostUpgradeComparison {
             if ($listener -and (@($listener.Details) -join ' ') -match 'NLA=(\d)') { $before | Add-Member -NotePropertyName Nla -NotePropertyValue $(if ($Matches[1] -eq '0') { 'Off' } else { 'On' }) -Force }
         }
         if ($before -and $before.PSObject.Properties['Nla']) { $script:Data.NlaBefore = [string]$before.Nla }
-        # What the comparison cannot cover (#239): an empty or partial baseline,
-        # a SPECIAL short report, a check that did not complete, a baseline
-        # taken after the upgrade. "Comparison OK" only when nothing is left out.
-        $coverage = @(Get-BaselineCoverageRow $baseline $script:ComputerName (Get-ReleaseDisplayName $TargetServerVersion))
-        foreach ($c in $coverage) { Add-Result 'POST_UPGRADE' $c.Item $c.Status $c.Value $c.Details -Recommendation $c.Recommendation -Kind 'Finding' -Source 'Pre-upgrade result' }
         # And what THIS run could not read (#306): such a list is left out of
         # the comparison, not read as empty, which would call every entry lost.
         $after = [pscustomobject]$script:Data.Snapshot
