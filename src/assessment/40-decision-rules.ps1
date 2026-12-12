@@ -703,8 +703,13 @@ function ConvertFrom-VssWriterOutput {
     return ,$writers
 }
 
-# Whole words: the Italian "errore" and the Spanish "error" in "Ningun error" must not read as English failures (#246).
+# Whole words, so the Italian "errore" does not read as an English failure (#246).
 $script:VssEnglishErrorWords = '\b(errors?|fail(s|ed|ure)?|timeout|timed out|retryable)\b'
+# "No error" in the languages that spell it with the English word "error"
+# (#477): English, and Spanish "Ningun error" / "Sin error(es)". The dot in
+# "ning.n" stands for the accented u, whatever the console code page made of
+# it. Other languages are learned from the majority (Get-VssNoErrorText).
+$script:VssNoErrorWithEnglishWord = '^(no|ning.n|sin) error(es)?\.?$'
 
 function Get-VssNoErrorText {
     # Pure (#246): vssadmin writes "No error" in the language of the server.
@@ -716,7 +721,7 @@ function Get-VssNoErrorText {
     if ($stable.Count -lt 2) { return '' }
     $top = @($stable | Group-Object { ([string]$_.LastError).Trim().ToLowerInvariant() } | Sort-Object Count -Descending) | Select-Object -First 1
     if ($top.Count * 2 -le $stable.Count) { return '' }
-    if ($top.Name -match $script:VssEnglishErrorWords -and $top.Name -notmatch '^no error$') { return '' }
+    if ($top.Name -match $script:VssEnglishErrorWords -and $top.Name -notmatch $script:VssNoErrorWithEnglishWord) { return '' }
     return [string]$top.Name
 }
 
@@ -727,7 +732,7 @@ function Get-VssWriterStatus {
     param($Writer, [string]$NoErrorText = '')
     if ($null -ne $Writer.StateCode -and $Writer.StateCode -ne 1) { return 'ACTION' }
     $text = ([string]$Writer.LastError).Trim()
-    if ($text -match '^No error$') { return 'OK' }
+    if ($text -match $script:VssNoErrorWithEnglishWord) { return 'OK' }
     if ($NoErrorText) {
         if ($text.ToLowerInvariant() -eq $NoErrorText) { return 'OK' }
         if ($text) { return 'ACTION' }

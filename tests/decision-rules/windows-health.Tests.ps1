@@ -119,6 +119,27 @@ Describe 'Language-neutral parsing (#246)' {
             Get-VssWriterStatus $w[0] $no | Should -Be 'OK'
             Get-VssWriterStatus $w[2] $no | Should -Be 'ACTION'
         }
+        It 'Spanish "<Text>" is OK, alone and as the majority text (#477)' -TestCases @(
+            @{ Text = 'Ningun error' }, @{ Text = ('Ning' + [char]0xFA + 'n error') }, @{ Text = 'Ning?n error' }, @{ Text = 'Sin error' }, @{ Text = 'Sin errores' }, @{ Text = 'NINGUN ERROR' }
+        ) {
+            param($Text)
+            Get-VssWriterStatus (New-VssWriter 'A' 1 $Text) | Should -Be 'OK'
+            $w = @(1..5 | ForEach-Object { New-VssWriter "W$_" 1 $Text })
+            $no = Get-VssNoErrorText $w
+            $no | Should -Be $Text.ToLowerInvariant()
+            Get-VssWriterStatus $w[0] $no | Should -Be 'OK'
+        }
+        It 'on a Spanish server a different text is still an ACTION (#477)' {
+            $w = @((New-VssWriter 'A' 1 'Ningun error'), (New-VssWriter 'B' 1 'Ningun error'), (New-VssWriter 'C' 1 'Error no recuperable'))
+            Get-VssWriterStatus $w[2] (Get-VssNoErrorText $w) | Should -Be 'ACTION'
+        }
+        It 'a real error text "<Text>" is an ACTION (#477)' -TestCases @(
+            @{ Text = 'Retryable error' }, @{ Text = 'Non-retryable error' }, @{ Text = 'Timed out' }, @{ Text = 'No error reported, then failed' }, @{ Text = 'Sin error fatal' }
+        ) {
+            param($Text)
+            Get-VssWriterStatus (New-VssWriter 'A' 1 $Text) | Should -Be 'ACTION'
+            Get-VssNoErrorText @((New-VssWriter 'A' 1 $Text), (New-VssWriter 'B' 1 $Text)) | Should -Be ''
+        }
         It 'without the local text a German writer is MANUAL, not OK' { Get-VssWriterStatus (New-VssWriter 'A' 1 'Kein Fehler') | Should -Be 'MANUAL' }
         It 'one stable writer is too few to learn the text' { Get-VssNoErrorText @((New-VssWriter 'A' 1 'Kein Fehler')) | Should -Be '' }
         It 'no clear majority learns nothing' {
