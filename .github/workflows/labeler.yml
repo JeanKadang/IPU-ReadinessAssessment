@@ -1,11 +1,14 @@
 name: Label pull requests
 
-# pull_request_target runs the workflow file from main with a token that can
-# label the pull request. It never checks out or runs code from the pull
-# request; actions/labeler only reads the list of changed files and the
-# branch name, so this is safe for pull requests from forks too.
+# Runs on pull_request, not pull_request_target (#473): since December 2026
+# every run on pull_request_target ended in startup_failure. On pull_request
+# the token may label only a pull request from a branch of this repository,
+# so the job is skipped for a pull request from a fork; those are rebuilt on
+# a branch here before they are merged (CONTRIBUTING.md). The job never
+# checks out or runs code: actions/labeler reads the list of changed files
+# and the branch name.
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, synchronize, reopened]
 
 permissions: {}
@@ -14,6 +17,7 @@ jobs:
   label:
     name: label
     runs-on: ubuntu-latest
+    if: github.event.pull_request.head.repo.full_name == github.repository
     permissions:
       contents: read
       pull-requests: write
