@@ -1222,15 +1222,52 @@ function Invoke-NativeCapture {
 }
 
 function Invoke-NativeTreeKill {
+    # Stops a process and its children with taskkill (#481). taskkill's own
+    # output is captured and logged: started with Start-Process -NoNewWindow
+    # it wrote "SUCCESS: ..." into the output of this script, ahead of the
+    # result line Server Automation reads. It gets 15 seconds; its exit code
+    # is read from the Process object (#66). Returns an object with ExitCode
+    # ($null when taskkill did not start or did not end), or nothing.
     param([int]$ProcessId)
     $taskkill = Join-Path $env:windir 'System32\taskkill.exe'
-    if (Test-Path -LiteralPath $taskkill) {
-        # SilentlyContinue: a failure to start taskkill is seen as a process that is still running (Get-NativeKillOutcome).
-        $p = Start-Process -FilePath $taskkill -ArgumentList @('/PID',[string]$ProcessId,'/T','/F') -PassThru -NoNewWindow -Wait -ErrorAction SilentlyContinue
-        return $p
+    if (-not (Test-Path -LiteralPath $taskkill)) {
+        # SilentlyContinue: The process may already have ended; Get-NativeKillOutcome checks what is left.
+        Stop-Process -Id $ProcessId -Force -ErrorAction SilentlyContinue
+        return
     }
-    # SilentlyContinue: The process may already have ended; Get-NativeKillOutcome checks what is left.
-    Stop-Process -Id $ProcessId -Force -ErrorAction SilentlyContinue
+    $result = [pscustomobject]@{ ExitCode = $null }
+    $kill = $null
+    try {
+        $psi = New-Object System.Diagnostics.ProcessStartInfo
+        $psi.FileName = $taskkill
+        $psi.Arguments = '/PID ' + [string]$ProcessId + ' /T /F'
+        $psi.UseShellExecute = $false
+        $psi.CreateNoWindow = $true
+        $psi.RedirectStandardOutput = $true
+        $psi.RedirectStandardError = $true
+        $kill = New-Object System.Diagnostics.Process
+        $kill.StartInfo = $psi
+        $null = $kill.Start()
+        $out = $kill.StandardOutput.ReadToEndAsync()
+        $err = $kill.StandardError.ReadToEndAsync()
+        if ($kill.WaitForExit(15000)) {
+            $kill.WaitForExit()
+            $result.ExitCode = $kill.ExitCode
+        } else {
+            Write-AssessmentLog 'WARNING' 'KILL' ('taskkill did not end within 15 seconds for process ' + $ProcessId)
+            try { $kill.Kill() } catch { Write-Swallowed $_ }
+        }
+        $text = ''
+        try { if ([System.Threading.Tasks.Task]::WaitAll([System.Threading.Tasks.Task[]]@($out, $err), 5000)) { $text = (([string]$out.Result) + ' ' + ([string]$err.Result)) } } catch { Write-Swallowed $_ }
+        $text = ($text -replace '\s+', ' ').Trim()
+        if ($text) { Write-AssessmentLog 'INFO' 'KILL' ('taskkill: ' + $text) }
+    } catch {
+        # A taskkill that cannot start is seen as a process that is still running (Get-NativeKillOutcome).
+        Write-Swallowed $_
+    } finally {
+        if ($kill) { try { $kill.Dispose() } catch { Write-Swallowed $_ } }
+    }
+    return $result
 }
 
 # How many uninstall entries the last Get-InstalledApplication could not read.

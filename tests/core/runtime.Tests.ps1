@@ -527,6 +527,34 @@ Describe 'Invoke-NativeCapture (#37)' -Tag 'Integration' {
         Start-Sleep -Milliseconds 500
         @(Get-Process -Name PING -ErrorAction SilentlyContinue | Where-Object { $_.StartTime -ge $started }).Count | Should -Be 0
     }
+    It 'stopping a timed-out command writes nothing to the output of the script (#481)' -Skip:($env:OS -ne 'Windows_NT') {
+        # A child PowerShell loads the script as a library and lets a command
+        # time out. Its captured output must hold the marker and nothing from taskkill.
+        $source = (Resolve-Path (Join-Path $PSScriptRoot '..\..\src\Windows-IPU-Readiness-Assessment.ps1')).Path
+        $child = Join-Path $TestDrive 'kill-child.ps1'
+        @(
+            '$env:IPU_ASSESSMENT_LIBRARY_ONLY = ''1'''
+            ('. ''' + $source + '''')
+            '$r = Invoke-NativeCapture (Join-Path $env:windir ''System32\PING.EXE'') @(''-n'', ''60'', ''127.0.0.1'') 1'
+            'Write-Output (''MARKER TimedOut='' + $r.TimedOut + '' StillRunning='' + $r.StillRunning)'
+        ) | Set-Content -LiteralPath $child -Encoding ASCII
+        $ps = Join-Path $env:windir 'System32\WindowsPowerShell\v1.0\powershell.exe'
+        $r = Invoke-NativeCapture $ps @('-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', $child) 120
+        $r.ExitCode | Should -Be 0
+        $r.Lines | Should -Contain 'MARKER TimedOut=True StillRunning=False'
+        ($r.Lines -join ' | ') | Should -Not -Match 'SUCCESS|ERROR|PID'
+        $r.Lines.Count | Should -Be 1
+    }
+    It 'Invoke-NativeTreeKill returns the exit code of taskkill and logs its output (#481)' -Skip:($env:OS -ne 'Windows_NT') {
+        Mock Write-AssessmentLog { }
+        $p = Start-Process -FilePath (Join-Path $env:windir 'System32\PING.EXE') -ArgumentList '-n 60 127.0.0.1' -PassThru -WindowStyle Hidden
+        $k = Invoke-NativeTreeKill $p.Id
+        $k.ExitCode | Should -Be 0
+        $p.WaitForExit(15000) | Should -BeTrue
+        Should -Invoke Write-AssessmentLog -ParameterFilter { $Message -match '^taskkill: ' } -Times 1 -Exactly
+        # A process that is already gone: taskkill says so with exit code 128, and nothing is thrown.
+        (Invoke-NativeTreeKill $p.Id).ExitCode | Should -Be 128
+    }
     It 'returns an Error, not an exception, for a missing executable' -Skip:($env:OS -ne 'Windows_NT') {
         { $script:missing = Invoke-NativeCapture 'C:\does-not-exist\nothing.exe' @() 10 } | Should -Not -Throw
         $script:missing.Error | Should -Not -BeNullOrEmpty
