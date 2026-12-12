@@ -3926,7 +3926,14 @@ function Compare-IPUSnapshot {
     $make = { param($st,$item,$val,$det,$rec) [pscustomobject]@{ Status=$st; Item=$item; Value=$val; Details=$det; Recommendation=$rec } }
 
     $nowRunning = @{}
-    foreach ($s in @($After.Services)) { $nowRunning[(ConvertTo-ServiceBaseName ([string]$s.Name))] = $s }
+    # A per-user service is listed twice under one base name: the template
+    # (stopped) and one instance per signed-in user. A running entry wins,
+    # whatever the order (#479).
+    foreach ($s in @($After.Services)) {
+        $key = ConvertTo-ServiceBaseName ([string]$s.Name)
+        if ($nowRunning.ContainsKey($key) -and [string]$nowRunning[$key].State -eq 'Running') { continue }
+        $nowRunning[$key] = $s
+    }
     $stopped = @(); $missing = @(); $disabled = @(); $expected = @()
     $explainedSvc = @()   # services whose ports are explained by the change
     foreach ($s in @($Before.Services | Where-Object { $_.StartMode -eq 'Auto' -and $_.State -eq 'Running' })) {
@@ -3943,6 +3950,9 @@ function Compare-IPUSnapshot {
         if ($now.State -eq 'Running') { continue }
         $text = $base + ' (' + $now.State + ', ' + $now.StartMode + ')'
         if ([string]$now.StartMode -eq 'Disabled') { $disabled += $text; $explainedSvc += $base }
+        # The instance ran for the user who was signed in before the upgrade;
+        # an unattended run afterwards sees only the stopped template (#479).
+        elseif ($base -ne [string]$s.Name) { $expected += ($base + ' (per-user service, runs only while a user is signed in)') }
         elseif ([string]$now.StartMode -eq 'Manual' -and $script:ExpectedManualServices -contains $base) { $expected += ($text + ' - starts on demand in newer Windows'); $explainedSvc += $base }
         else { $stopped += $text }
     }
