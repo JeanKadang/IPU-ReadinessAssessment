@@ -21,15 +21,21 @@
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '', Justification = 'An interactive helper that prints progress and a summary.')]
 [CmdletBinding()]
 param(
-    [ValidateSet('Lint', 'Test', 'Smoke', 'Sample', 'All')][string[]]$Task = @('Lint', 'Test'),
+    # Checked in Resolve-LocalTask, not with ValidateSet (#505): "pwsh -File ... -Task Lint,Test" passes
+    # the list as one string, which ValidateSet refuses.
+    [string[]]$Task = @('Lint', 'Test'),
     [switch]$Coverage
 )
 
 function Resolve-LocalTask {
     # Pure: the tasks to run, each once, in the order CI runs them.
     param([string[]]$Task)
+    # A name may itself be a comma-separated list (#505). An unknown name is an error.
     $order = @('Lint', 'Test', 'Smoke', 'Sample')
-    $wanted = @($Task)
+    $wanted = @(@($Task) | ForEach-Object { ([string]$_) -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+    $unknown = @($wanted | Where-Object { ($order + 'All') -notcontains $_ })
+    if ($unknown.Count -gt 0) { throw ('Unknown task: ' + ($unknown -join ', ') + '. Allowed: ' + (($order + 'All') -join ', ') + '.') }
+    if ($wanted.Count -eq 0) { throw ('No task given. Allowed: ' + (($order + 'All') -join ', ') + '.') }
     if ($wanted -contains 'All') { return $order }
     return @($order | Where-Object { $wanted -contains $_ })
 }
