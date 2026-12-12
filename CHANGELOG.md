@@ -14,6 +14,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- `INFO` badges in the fleet overview are visible (#484). The overview had no colour for them, so the end-of-life rows "ends soon" and "security fixes only" showed white text on white. In the per-server report's dark theme, the Change tag of a command and the links in banners and in the SPECIAL section are now readable (at least 4.5:1), and a link shows keyboard focus in both reports.
 - Pull requests are labelled again (#473). The labelling workflow ended in `startup_failure` on every pull request since 9 December 2026; it now runs on `pull_request` for branches of this repository and is skipped for forks.
 - The release publishes `cu-table.json` as its own file and attests it (#474). The release workflow listed the file in `SHA256SUMS.txt` but did not upload it, so `sha256sum -c` would have failed on the next release, and `gh attestation verify` had nothing to verify for it. A test now checks that every loose release file is in the zip, the checksum file, the attestation and the release assets.
 - A command of several lines keeps its lines (#483). The steps for removing a recovery partition (`reagentc`, `diskpart`, `select disk`, ...) were joined with " | " into one line that PowerShell would read as a pipeline. The result file now holds the command with its line ends, the report shows it line by line, and the Copy button copies it that way.

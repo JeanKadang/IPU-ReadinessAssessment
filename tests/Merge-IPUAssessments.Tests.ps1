@@ -757,9 +757,28 @@ Describe 'Fleet overview accessibility (#393)' {
         Get-ContrastRatio '#d5e1ee' $script:Light['navy'] | Should -BeGreaterOrEqual 4.5
     }
     It 'white badge text meets 4.5:1 on every status colour' {
-        foreach ($s in 'special', 'blocker', 'action', 'warning', 'manual', 'ok') {
+        foreach ($s in 'special', 'blocker', 'action', 'warning', 'manual', 'ok', 'info') {
             Get-ContrastRatio '#ffffff' $script:Light[$s] | Should -BeGreaterOrEqual 4.5 -Because $s
+            # The dark theme does not change the badge colours; the same holds there.
+            Get-ContrastRatio '#ffffff' $script:Dark[$s] | Should -BeGreaterOrEqual 4.5 -Because ($s + ' (dark)')
         }
+    }
+    It 'every status badge the overview can write has a background (#484)' {
+        $source = [IO.File]::ReadAllText((Join-Path $PSScriptRoot '..\src\Merge-IPUAssessments.ps1'))
+        # The class comes from Get-StatusClass: read the statuses it knows from its own list.
+        $list = [regex]::Match($source, "function Get-StatusClass[^\r\n]*\r?\n[^\r\n]*\r?\n\s*if \(@\(([^)]*)\)").Groups[1].Value
+        $used = @([regex]::Matches($list, "'([A-Z]+)'") | ForEach-Object { $_.Groups[1].Value.ToLowerInvariant() })
+        $used | Should -Contain 'info'
+        $used.Count | Should -BeGreaterThan 6
+        foreach ($s in $used) {
+            $source | Should -Match ([regex]::Escape('.s-' + $s + '{background:var(--' + $s + ')}')) -Because ('.s-' + $s)
+        }
+    }
+    It 'a link shows keyboard focus, with an outline of at least 3:1 in the <Theme> theme (#484)' -TestCases @(@{ Theme = 'light' }, @{ Theme = 'dark' }) {
+        $t = $script:Light; if ($Theme -eq 'dark') { $t = $script:Dark }
+        $script:A11yHtml | Should -Match ([regex]::Escape('a{color:var(--heading)}a:focus-visible{outline:3px solid var(--focus);outline-offset:2px}'))
+        Get-ContrastRatio $t['focus'] $t['panel'] | Should -BeGreaterOrEqual 3
+        Get-ContrastRatio $t['focus'] $t['bg'] | Should -BeGreaterOrEqual 3
     }
     It 'has a print style that returns to the light colours and lets tables wrap' {
         $script:A11yHtml | Should -Match '@media print\{:root\{[^}]*--bg:#ffffff'
