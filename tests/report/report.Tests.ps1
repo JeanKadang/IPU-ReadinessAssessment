@@ -246,9 +246,19 @@ Describe 'HTML report accessibility (#28)' {
     }
     It 'text contrast is at least 4.5:1 in the <Theme> theme' -TestCases @(@{ Theme = 'light' }, @{ Theme = 'dark' }) {
         $t = $script:Light; if ($Theme -eq 'dark') { $t = $script:Dark }
-        foreach ($pair in @(@('ink', 'panel'), @('ink', 'bg'), @('muted', 'panel'), @('heading', 'panel'), @('th-ink', 'th-bg'), @('partial-ink', 'partial-bg'))) {
+        # change-ink: the Change tag of a command; heading: links, also on the page background (#484).
+        foreach ($pair in @(@('ink', 'panel'), @('ink', 'bg'), @('muted', 'panel'), @('heading', 'panel'), @('heading', 'bg'), @('th-ink', 'th-bg'), @('partial-ink', 'partial-bg'), @('change-ink', 'panel'), @('change-ink', 'th-bg'))) {
             Get-ContrastRatio $t[$pair[0]] $t[$pair[1]] | Should -BeGreaterOrEqual 4.5 -Because ($Theme + ': ' + ($pair -join ' on '))
         }
+    }
+    It 'links and the Change tag take their colour from tested tokens, and a link shows keyboard focus (#484)' {
+        $script:A11yHtml | Should -Match ([regex]::Escape('a{color:var(--heading)}a:focus-visible{outline:3px solid var(--focus);outline-offset:2px}'))
+        # A link in a banner takes the banner's ink, which is tested on the banner background.
+        $script:A11yHtml | Should -Match ([regex]::Escape('.partial a{color:inherit}'))
+        $script:A11yHtml | Should -Match ([regex]::Escape('.ck-change{border-color:var(--change-ink);color:var(--change-ink)}'))
+        $script:Dark['change-ink'] | Should -Not -Be $script:Light['change-ink']
+        # No rule gives a link a fixed colour outside the tokens.
+        [regex]::Matches($script:A11yHtml, '(?<![\w.-])a(\.[\w-]+)?\{[^}]*color:#').Count | Should -Be 0
     }
     It 'focus outline contrast is at least 3:1 in the <Theme> theme' -TestCases @(@{ Theme = 'light' }, @{ Theme = 'dark' }) {
         $t = $script:Light; if ($Theme -eq 'dark') { $t = $script:Dark }
