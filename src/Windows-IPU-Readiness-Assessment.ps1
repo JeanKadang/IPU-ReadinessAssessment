@@ -7750,12 +7750,23 @@ function Invoke-BackupCheck {
     if ($vss.TimedOut -or $writers.Count -eq 0) {
         Add-Result 'BACKUP' 'VSSWriters' 'MANUAL' 'VSS writer state could not be read' @(('TimedOut=' + $vss.TimedOut),$vss.Error) -Recommendation 'Run "vssadmin list writers" manually; failed writers break application-consistent backups and snapshots.' -Kind 'Finding' -Source 'vssadmin list writers'
     }
-    $failed = 0
+    $failed = 0; $unclassified = @()
     $noError = Get-VssNoErrorText $writers
     foreach ($w in $writers) {
         $st = Get-VssWriterStatus $w $noError
         if ($st -eq 'ACTION') { $failed++ }
-        Add-Result 'BACKUP' ('VSS writer: ' + $w.Name) $st ('[' + $w.StateCode + '] ' + $w.StateText) $w.LastError -Kind 'Evidence' -Source 'vssadmin list writers'
+        # A writer whose last-error text cannot be judged (#476) is listed as
+        # INFO; the MANUAL finding below counts all of them once. A MANUAL
+        # evidence row is refused by Add-Result and ended the check.
+        if ($st -eq 'MANUAL') {
+            $unclassified += $w.Name
+            Add-Result 'BACKUP' ('VSS writer: ' + $w.Name) 'INFO' ('[' + $w.StateCode + '] ' + $w.StateText) @($w.LastError, 'Last error not classified; see VSSWritersUnclassified') -Kind 'Evidence' -Source 'vssadmin list writers'
+        } else {
+            Add-Result 'BACKUP' ('VSS writer: ' + $w.Name) $st ('[' + $w.StateCode + '] ' + $w.StateText) $w.LastError -Kind 'Evidence' -Source 'vssadmin list writers'
+        }
+    }
+    if ($unclassified.Count -gt 0) {
+        Add-Result 'BACKUP' 'VSSWritersUnclassified' 'MANUAL' ('Writers=' + $unclassified.Count) $unclassified -Recommendation 'These writers are stable, but their last-error text is empty or in a wording the script cannot judge. Run "vssadmin list writers" and confirm that each of them reports no error.' -Kind 'Finding' -Source 'vssadmin list writers'
     }
     if ($failed -gt 0) {
         Add-Result 'BACKUP' 'VSSWriters' 'ACTION' ('FailedWriters=' + $failed) -Recommendation 'Resolve VSS writer errors (often fixed by restarting the owning service) so the pre-change backup/snapshot is application-consistent.' -Source 'vssadmin list writers'
