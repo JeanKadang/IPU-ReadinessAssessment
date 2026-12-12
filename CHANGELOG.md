@@ -14,6 +14,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Pull requests are labelled again (#473). The labelling workflow ended in `startup_failure` on every pull request since 9 December 2026; it now runs on `pull_request` for branches of this repository and is skipped for forks.
 - The release publishes `cu-table.json` as its own file and attests it (#474). The release workflow listed the file in `SHA256SUMS.txt` but did not upload it, so `sha256sum -c` would have failed on the next release, and `gh attestation verify` had nothing to verify for it. A test now checks that every loose release file is in the zip, the checksum file, the attestation and the release assets.
 - A command of several lines keeps its lines (#483). The steps for removing a recovery partition (`reagentc`, `diskpart`, `select disk`, ...) were joined with " | " into one line that PowerShell would read as a pipeline. The result file now holds the command with its line ends, the report shows it line by line, and the Copy button copies it that way.
 - Stopping a command that ran out of time no longer writes into the script's own output (#481). `taskkill` was started in a way that let its "SUCCESS: ..." line through, ahead of the result line Server Automation reads. Its output is now captured and written to the log, it gets 15 seconds, and its exit code is read reliably on Windows PowerShell 5.1 as well.
