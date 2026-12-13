@@ -70,16 +70,34 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          DRY_RUN: ${{ inputs.dry_run }}
         run: |
           # The CI run for the push of this commit to main. Pull request runs
           # are for other commits (the PR head), so only push runs count.
           # Waits while CI runs (up to 45 minutes) and for a run that has not
           # appeared yet (up to 5 minutes); refuses anything but success.
+          #
+          # A dry run from a branch (#506) has no push run: CI runs on push
+          # only for main. It looks for the pull request run of the branch
+          # head instead, waits one minute for it to appear, and goes on
+          # without one, with a note in the summary. Nothing is published in
+          # a dry run. A real release never takes this path: the first step
+          # refuses a release that is not started from main.
+          event=push; appear=300; branch_dry_run=false
+          if [ "$GITHUB_EVENT_NAME" = 'workflow_dispatch' ] && [ "$DRY_RUN" = 'true' ] && [ "$GITHUB_REF_NAME" != 'main' ]; then
+            event=pull_request; appear=60; branch_dry_run=true
+            echo "Dry run from branch '$GITHUB_REF_NAME': the pull request CI run of $GITHUB_SHA is used, not a push run on main." >> "$GITHUB_STEP_SUMMARY"
+          fi
           started=$SECONDS
           while :; do
-            run=$(gh run list --workflow ci.yml --commit "$GITHUB_SHA" --event push --limit 1 --json databaseId,status,conclusion,url --jq '.[0] // empty')
+            run=$(gh run list --workflow ci.yml --commit "$GITHUB_SHA" --event "$event" --limit 1 --json databaseId,status,conclusion,url --jq '.[0] // empty')
             if [ -z "$run" ]; then
-              if [ $((SECONDS - started)) -lt 300 ]; then echo "No CI run for $GITHUB_SHA yet, waiting..."; sleep 20; continue; fi
+              if [ $((SECONDS - started)) -lt "$appear" ]; then echo "No CI run for $GITHUB_SHA yet, waiting..."; sleep 20; continue; fi
+              if [ "$branch_dry_run" = 'true' ]; then
+                echo "::warning::Dry run from a branch: no pull request CI run for $GITHUB_SHA. Going on without one."
+                echo "No pull request CI run for $GITHUB_SHA: the CI gate was NOT checked in this dry run." >> "$GITHUB_STEP_SUMMARY"
+                break
+              fi
               echo "::error::No CI run for the push of commit $GITHUB_SHA to main. Release only a commit that ran CI on main."
               exit 1
             fi

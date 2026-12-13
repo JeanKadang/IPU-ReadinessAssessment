@@ -168,3 +168,31 @@ Describe 'Workflow concurrency (#508)' {
         $script:RelYml | Should -Match '(?m)^concurrency:\n  group: release\n  cancel-in-progress: false$'
     }
 }
+
+Describe 'Release dry run from a branch (#506)' {
+    BeforeAll {
+        $script:RelYml = [IO.File]::ReadAllText((Join-Path $PSScriptRoot '..\.github\workflows\release.yml')) -replace "`r", ''
+        $script:GateStep = [regex]::Match($script:RelYml, '(?s)- name: Require a green CI run on this commit\n(.*?)\n      - name:').Groups[1].Value
+        $script:FirstStep = [regex]::Match($script:RelYml, '(?s)- name: Check the tag against the script version\n(.*?)\n      - name:').Groups[1].Value
+    }
+    It 'a real release must start from main' {
+        $script:FirstStep | Should -Match ([regex]::Escape('if [ "$GITHUB_REF_NAME" != ''main'' ] && [ "$DRY_RUN" != ''true'' ]; then echo "::error::Run the release from main."; exit 1; fi'))
+    }
+    It 'the CI gate asks for the push run by default' {
+        $script:GateStep | Should -Match 'event=push; appear=300; branch_dry_run=false'
+        $script:GateStep | Should -Match ([regex]::Escape('--commit "$GITHUB_SHA" --event "$event"'))
+    }
+    It 'only a dispatched dry run that is not on main uses the pull request run' {
+        $script:GateStep | Should -Match ([regex]::Escape('if [ "$GITHUB_EVENT_NAME" = ''workflow_dispatch'' ] && [ "$DRY_RUN" = ''true'' ] && [ "$GITHUB_REF_NAME" != ''main'' ]; then'))
+        @([regex]::Matches($script:GateStep, 'branch_dry_run=true')).Count | Should -Be 1
+        @([regex]::Matches($script:GateStep, 'event=pull_request')).Count | Should -Be 1
+    }
+    It 'the summary says so, and says when the gate was not checked' {
+        $script:GateStep | Should -Match 'Dry run from branch .* >> "\$GITHUB_STEP_SUMMARY"'
+        $script:GateStep | Should -Match 'the CI gate was NOT checked in this dry run\." >> "\$GITHUB_STEP_SUMMARY"'
+    }
+    It 'a missing push run still ends a real release, and a CI run that is not green ends every run' {
+        $script:GateStep | Should -Match 'No CI run for the push of commit \$GITHUB_SHA to main\. Release only a commit that ran CI on main\."\n\s+exit 1'
+        $script:GateStep | Should -Match "not 'success': \`$url\. Fix it on main first\.`"\n\s+exit 1"
+    }
+}
