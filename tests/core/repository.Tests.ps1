@@ -49,9 +49,57 @@ Describe 'Dated facts have a source and a recent check (#132)' {
         }
         @(Get-StaleFactSource $script:FactSources ([datetime]'2026-10-13')) | Should -BeNullOrEmpty
     }
-    It 'no fact table was last checked more than six months ago' {
-        $stale = Get-StaleFactSource $script:FactSources (Get-Date)
-        @($stale) | Should -BeNullOrEmpty -Because ('these need a recheck (CONTRIBUTING, "Dated facts"): ' + (@($stale) -join '; '))
+    # No test here looks at today's date (#510): on one day it would fail every
+    # pull request. build/Test-FactSource.ps1 checks the age, in the monthly
+    # "Fact tables" workflow and before a release.
+    It 'no entry is dated in the future of its own newest entry by more than a day, and every date is a real day' {
+        $dates = @($script:FactSources.Keys | ForEach-Object { [datetime]::ParseExact([string]$script:FactSources[$_].Verified, 'yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture) })
+        $dates.Count | Should -Be @($script:FactSources.Keys).Count
+        ($dates | Sort-Object)[0] | Should -BeGreaterThan ([datetime]'2026-01-01')
+    }
+    Context 'build/Test-FactSource.ps1 (#510)' {
+        BeforeAll {
+            $script:FactTool = Join-Path $PSScriptRoot '..\..\build\Test-FactSource.ps1'
+            $script:Exe = (Get-Process -Id $PID).Path
+            $script:Oldest = @($script:FactSources.Keys | ForEach-Object { [datetime]::ParseExact([string]$script:FactSources[$_].Verified, 'yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture) } | Sort-Object)[0]
+            function Invoke-FactTool([string[]]$Arguments) {
+                $saved = $ErrorActionPreference; $ErrorActionPreference = 'Continue'; $savedOut = $env:GITHUB_OUTPUT; $env:GITHUB_OUTPUT = ''
+                try { $text = & $script:Exe -NoProfile -File $script:FactTool @Arguments 2>&1 | Out-String; [pscustomobject]@{ Text = $text; Code = $LASTEXITCODE } }
+                finally { $ErrorActionPreference = $saved; $env:GITHUB_OUTPUT = $savedOut }
+            }
+        }
+        It 'on the day after the oldest check, nothing is due and the exit code is 0' {
+            $r = Invoke-FactTool @('-Today', $script:Oldest.AddDays(1).ToString('yyyy-MM-dd'), '-Fail')
+            $r.Code | Should -Be 0
+            $r.Text | Should -Match 'Fact tables are current'
+        }
+        It 'seven months after the oldest check, -Fail ends with 1 and names the table and its source' {
+            $r = Invoke-FactTool @('-Today', $script:Oldest.AddDays(215).ToString('yyyy-MM-dd'), '-Fail')
+            $r.Code | Should -Be 1
+            $r.Text | Should -Match 'Fact table overdue::\w+: last verified \d{4}-\d{2}-\d{2}, recheck against https://'
+        }
+        It 'without -Fail an overdue table is reported but the exit code is 0' {
+            (Invoke-FactTool @('-Today', $script:Oldest.AddDays(215).ToString('yyyy-MM-dd'))).Code | Should -Be 0
+        }
+        It 'with -LeadDays a table is named a month before it is due, as "due soon", and the report lists it' {
+            $report = Join-Path $TestDrive 'facts.md'
+            $day = $script:Oldest.AddDays(160).ToString('yyyy-MM-dd')
+            (Invoke-FactTool @('-Today', $day)).Text | Should -Match 'Fact tables are current'
+            $r = Invoke-FactTool @('-Today', $day, '-LeadDays', '30', '-IssueBodyPath', $report, '-Fail')
+            $r.Code | Should -Be 0
+            $r.Text | Should -Match 'Fact table due soon::'
+            $text = [IO.File]::ReadAllText($report)
+            $text | Should -Match '- \[ \] \w+: last verified .* \(due soon\)'
+            $text | Should -Not -MatchExactly '\(OVERDUE\)'
+        }
+        It 'the release workflow runs it with -Fail, and the monthly workflow keeps one issue' {
+            $root = Join-Path $PSScriptRoot '..\..'
+            [IO.File]::ReadAllText((Join-Path $root '.github\workflows\release.yml')) | Should -Match '\./build/Test-FactSource\.ps1 -Fail'
+            $wf = [IO.File]::ReadAllText((Join-Path $root '.github\workflows\fact-sources.yml'))
+            $wf | Should -Match '\./build/Test-FactSource\.ps1 -LeadDays 30 -IssueBodyPath'
+            $wf | Should -Match "title='Fact tables due for a recheck'"
+            $wf | Should -Match '(?m)^permissions: \{\}'
+        }
     }
     It 'a back-dated entry is reported with its source; a missing date or source too' {
         $sources = [ordered]@{

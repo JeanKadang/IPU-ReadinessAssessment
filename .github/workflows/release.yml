@@ -120,6 +120,13 @@ jobs:
             echo "CI is $status, waiting ($url)..."
             sleep 30
           done
+      - name: Require recently checked fact tables
+        shell: pwsh
+        run: |
+          # The dated facts in the script (#132, #510): a release does not ship
+          # a table that nobody has checked against its source for more than
+          # six months. The monthly "Fact tables" workflow warns a month ahead.
+          ./build/Test-FactSource.ps1 -Fail
       - name: Require a recent end-of-life snapshot
         shell: pwsh
         run: |

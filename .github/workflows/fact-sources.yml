@@ -1,0 +1,47 @@
+name: Fact tables
+
+# Monthly check of the dated fact tables (#132, #510): upgrade paths, the SQL
+# Server matrix, end-of-support dates, removed features and the rest of
+# $script:FactSources. Keeps ONE issue, "Fact tables due for a recheck", up to
+# date: it opens a month before the first table is six months old and closes
+# itself when every table is current. The unit tests do not check the age; a
+# test on today's date would fail every pull request on one day. No
+# third-party action: gh and PowerShell only.
+on:
+  schedule:
+    - cron: '23 6 5 * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  facts:
+    name: facts
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check the age of the fact tables
+        id: scan
+        shell: pwsh
+        run: |
+          ./build/Test-FactSource.ps1 -LeadDays 30 -IssueBodyPath (Join-Path $env:RUNNER_TEMP 'facts.md') | Tee-Object -Append -FilePath $env:GITHUB_STEP_SUMMARY
+      - name: Update the tracking issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COUNT: ${{ steps.scan.outputs.count }}
+          REPORT: ${{ runner.temp }}/facts.md
+        run: |
+          title='Fact tables due for a recheck'
+          existing=$(gh issue list --state open --search "\"$title\" in:title" --json number,title --jq "[.[] | select(.title == \"$title\")][0].number // empty")
+          if [ "$COUNT" -gt 0 ]; then
+            if [ -n "$existing" ]; then
+              gh issue edit "$existing" --body-file "$REPORT"
+            else
+              gh issue create --title "$title" --label documentation --label P2 --body-file "$REPORT"
+            fi
+          elif [ -n "$existing" ]; then
+            gh issue close "$existing" --reason completed --comment "Every fact table was checked within the last six months."
+          fi

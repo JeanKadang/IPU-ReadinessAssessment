@@ -122,7 +122,9 @@ supported upgrade paths, the SQL Server matrix, end-of-support dates, removed an
 minimum, the changes Windows makes during an upgrade, and the documentation links. `$script:FactSources` in
 `src/assessment/40-decision-rules.ps1` names the source of each table and the day it was last checked.
 
-A test fails when a check is older than six months (the weekly CI run then opens an issue). To re-verify a table: open
+The monthly *Fact tables* workflow (`build/Test-FactSource.ps1`) keeps one issue, "Fact tables due for a recheck", that
+opens a month before a check is six months old, and a release is refused while a check is older than that. The unit
+tests do not look at today's date, so a pull request never fails for this reason (#510). To re-verify a table: open
 its source, update the table if the facts changed (with a test for any new behaviour), and set `Verified` to the day you
 checked. Bump the date only after reading the source.
 
