@@ -79,21 +79,99 @@ Describe 'ConvertTo-CuTableJson (#459)' {
     }
 }
 
+Describe 'Writing the table (#507)' {
+    It 'ConvertTo-CuJsonString escapes quote, backslash and control characters, and keeps the text ASCII' {
+        ConvertTo-CuJsonString 'plain' | Should -Be '"plain"'
+        ConvertTo-CuJsonString 'a"b\c' | Should -Be '"a\"b\\c"'
+        ConvertTo-CuJsonString "line`r`n`ttab" | Should -Be '"line\r\n\ttab"'
+        ConvertTo-CuJsonString ("bell" + [char]7 + "e" + [char]0xE9) | Should -Be '"bell\u0007e\u00e9"'
+        ConvertTo-CuJsonString $null | Should -Be '""'
+    }
+    It 'a table with special characters in its text reads back unchanged' {
+        $parsed = ConvertFrom-ReleaseHealthMarkdown $script:Page ([datetime]'2026-11-23') 'https://example.test/page?a="b"&c=\d'
+        $parsed.note = "A `"quoted`" note, a back\slash, a tab`t and a line`nbreak, caf" + [char]0xE9
+        $text = ConvertTo-CuTableJson $parsed
+        $text | Should -Not -Match '[^\x0A\x20-\x7E]'
+        $back = $text | ConvertFrom-Json
+        $back.source | Should -Be $parsed.source
+        $back.note | Should -Be $parsed.note
+        @($text -split "`n" | Where-Object { $_ -match '"ubr":' }).Count | Should -Be 7
+    }
+    It 'Resolve-CuTablePath keeps a rooted path and puts any other under the base' {
+        $base = [IO.Path]::GetTempPath().TrimEnd([IO.Path]::DirectorySeparatorChar)
+        $rooted = Join-Path $base 'cu-table.json'
+        Resolve-CuTablePath $rooted (Join-Path $base 'elsewhere') | Should -Be $rooted
+        Resolve-CuTablePath 'src/cu-table.json' $base | Should -Be (Join-Path $base 'src/cu-table.json')
+    }
+    It 'the script writes to an absolute -Path and to a relative one' {
+        $script = Join-Path $PSScriptRoot '..\build\Update-CuTable.ps1'
+        $page = Join-Path $TestDrive 'page.md'
+        Set-Content -LiteralPath $page -Value $script:Page -Encoding UTF8
+        $absolute = Join-Path $TestDrive 'abs\cu-table.json'
+        $null = New-Item -ItemType Directory -Path (Split-Path -Parent $absolute)
+        $saved = $env:GITHUB_OUTPUT; $env:GITHUB_OUTPUT = ''
+        try {
+            $out = & $script -Path $absolute -InputFile $page
+            ($out -join ' ') | Should -Match 'CU table: PullRequest - First table: 7 rows'
+            @((Get-Content -LiteralPath $absolute -Raw | ConvertFrom-Json).releases.PSObject.Properties).Count | Should -Be 3
+            Push-Location $TestDrive
+            try {
+                $null = New-Item -ItemType Directory -Path 'rel'
+                $null = & $script -Path 'rel/cu-table.json' -InputFile $page
+                Test-Path -LiteralPath (Join-Path $TestDrive 'rel/cu-table.json') | Should -BeTrue
+            } finally { Pop-Location }
+        } finally { $env:GITHUB_OUTPUT = $saved }
+    }
+}
+
 Describe 'Get-CuTableRefreshDecision (#459)' {
     BeforeAll {
         $script:Old = ConvertFrom-ReleaseHealthMarkdown $script:Page ([datetime]'2026-10-01')
     }
     It 'the same rows on another day are no pull request' {
         $same = ConvertFrom-ReleaseHealthMarkdown $script:Page ([datetime]'2026-11-23')
-        (Get-CuTableRefreshDecision $script:Old $same).Action | Should -Be 'None'
+        (Get-CuTableRefreshDecision $script:Old $same ([datetime]'2026-11-23')).Action | Should -Be 'None'
+    }
+    It 'the same rows after more than 60 days refresh the date of the table (#507)' {
+        $same = ConvertFrom-ReleaseHealthMarkdown $script:Page ([datetime]'2026-12-01')
+        (Get-CuTableRefreshDecision $script:Old $same ([datetime]'2026-11-30')).Action | Should -Be 'None'
+        $d = Get-CuTableRefreshDecision $script:Old $same ([datetime]'2026-12-01')
+        $d.Action | Should -Be 'PullRequest'
+        $d.Reason | Should -Match 'No new update; the date of the table \(2026-10-01\) is refreshed'
+        (Merge-CuTable $script:Old $same).asOf | Should -Be '2026-12-01'
+    }
+    It 'a build that left the page keeps its rows, and the refresh goes on (#507)' {
+        # Windows Server 2016 after its end of support: its section is gone from the page.
+        $without2016 = $script:Page -replace '(?s)\*\*Windows Server 2016 \(OS build 14393\)\*\*.*?(?=## Windows Server hotpatch calendar)', ''
+        $page = $without2016 + "`n| LTSC | 2026-12 B | 2026-12-08 | 20348.6000 | [KB1000009](https://example.test/9) |"
+        $fetched = ConvertFrom-ReleaseHealthMarkdown $page ([datetime]'2026-12-09')
+        @($fetched.releases.PSObject.Properties.Name) | Should -Not -Contain '14393'
+        $d = Get-CuTableRefreshDecision $script:Old $fetched ([datetime]'2026-12-09')
+        $d.Action | Should -Be 'PullRequest'
+        $d.Reason | Should -Match 'No longer on the page, rows kept: build 14393\.'
+        $merged = Merge-CuTable $script:Old $fetched
+        @($merged.releases.PSObject.Properties.Name) | Should -Be @('14393', '20348', '26100')
+        @($merged.releases.'14393' | ForEach-Object { $_.ubr }) | Should -Be @(9000)
+        @($merged.releases.'20348' | ForEach-Object { $_.ubr }) | Should -Contain 6000
+        @(Test-CuTableContent $merged).Count | Should -Be 0
+        # With nothing new, a build that left the page alone is no pull request.
+        $quiet = ConvertFrom-ReleaseHealthMarkdown $without2016 ([datetime]'2026-10-20')
+        (Get-CuTableRefreshDecision $script:Old $quiet ([datetime]'2026-10-20')).Action | Should -Be 'None'
+    }
+    It 'a build still on the page with fewer rows fails and is named (#507)' {
+        $fewer = ConvertFrom-ReleaseHealthMarkdown (($script:Page -replace '(?m)^\| LTSC \| 2026-10 B.*$', '') + "`n| February | 2026.03 B | Hotpatch | 2026-03-10 | 26100.32400 | [KB1000010](https://example.test/10) |`n| March | 2026.04 B | Hotpatch | 2026-04-14 | 26100.32500 | [KB1000011](https://example.test/11) |") ([datetime]'2026-11-23')
+        # More rows in total than before, but build 20348 lost one.
+        $d = Get-CuTableRefreshDecision $script:Old $fewer ([datetime]'2026-11-23')
+        $d.Action | Should -Be 'Fail'
+        $d.Reason | Should -Match 'for build 20348'
     }
     It 'a new row is a pull request' {
         $more = ConvertFrom-ReleaseHealthMarkdown ($script:Page + "`n| LTSC | 2026-12 B | 2026-12-08 | 20348.6000 | [KB1000009](https://example.test/9) |") ([datetime]'2026-12-09')
-        (Get-CuTableRefreshDecision $script:Old $more).Action | Should -Be 'PullRequest'
+        (Get-CuTableRefreshDecision $script:Old $more ([datetime]'2026-10-02')).Action | Should -Be 'PullRequest'
     }
     It 'fewer rows than the table has, or none, fails instead of replacing it' {
         $fewer = ConvertFrom-ReleaseHealthMarkdown ($script:Page -replace '(?m)^\| LTSC \| 2026-10 B.*$', '') ([datetime]'2026-11-23')
-        (Get-CuTableRefreshDecision $script:Old $fewer).Action | Should -Be 'Fail'
+        (Get-CuTableRefreshDecision $script:Old $fewer ([datetime]'2026-10-02')).Action | Should -Be 'Fail'
         $none = ConvertFrom-ReleaseHealthMarkdown 'layout changed' ([datetime]'2026-11-23')
         (Get-CuTableRefreshDecision $script:Old $none).Action | Should -Be 'Fail'
         (Get-CuTableRefreshDecision $script:Old $none).Reason | Should -Match 'layout'
