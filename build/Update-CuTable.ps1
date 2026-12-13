@@ -71,23 +71,70 @@ function Get-CuTableRowKey {
     return @($keys | Sort-Object)
 }
 
+function ConvertTo-CuJsonString {
+    # Pure (#507): a value as a JSON string with its quotes. Quote, backslash
+    # and control characters are escaped; anything outside printable ASCII is
+    # written as \uXXXX, so the file stays ASCII.
+    param($Value)
+    $sb = New-Object System.Text.StringBuilder
+    $null = $sb.Append('"')
+    foreach ($ch in ([string]$Value).ToCharArray()) {
+        $code = [int]$ch
+        if ($ch -eq '"') { $null = $sb.Append('\"') }
+        elseif ($ch -eq '\') { $null = $sb.Append('\\') }
+        elseif ($code -eq 10) { $null = $sb.Append('\n') }
+        elseif ($code -eq 13) { $null = $sb.Append('\r') }
+        elseif ($code -eq 9) { $null = $sb.Append('\t') }
+        elseif ($code -lt 32 -or $code -gt 126) { $null = $sb.Append('\u' + $code.ToString('x4')) }
+        else { $null = $sb.Append($ch) }
+    }
+    $null = $sb.Append('"')
+    return $sb.ToString()
+}
+
+function Resolve-CuTablePath {
+    # Pure (#507): a rooted path as it is, any other path under the base folder.
+    param([string]$Path, [string]$Base)
+    if ([IO.Path]::IsPathRooted($Path)) { return $Path }
+    return (Join-Path $Base $Path)
+}
+
+function Merge-CuTable {
+    # Pure (#507): the table to write. A build that is in the current table
+    # but no longer on the page keeps its rows: Microsoft takes a release off
+    # the page after its end of support, and a server can still be on it.
+    # Builds on the page come from the page. Sorted like a fresh read.
+    param($Current, $Fetched)
+    if ($null -eq $Current) { return $Fetched }
+    $all = @{}
+    foreach ($p in @($Current.releases.PSObject.Properties)) { $all[$p.Name] = @($p.Value) }
+    foreach ($p in @($Fetched.releases.PSObject.Properties)) { $all[$p.Name] = @($p.Value) }
+    $sorted = [ordered]@{}
+    foreach ($build in @($all.Keys | Sort-Object { [int]$_ })) { $sorted[$build] = @($all[$build] | Sort-Object { [int]$_.ubr }) }
+    return [pscustomobject][ordered]@{
+        schema = $Fetched.schema; asOf = $Fetched.asOf; source = $Fetched.source; note = $Fetched.note
+        releases = [pscustomobject]$sorted
+    }
+}
+
 function ConvertTo-CuTableJson {
     # Pure: the table object as JSON text, one row per line so a pull request
-    # shows only the rows that changed. ASCII, LF line endings.
+    # shows only the rows that changed. ASCII, LF line endings. Every text
+    # value is escaped (#507).
     param($Table)
     $lines = @('{')
-    $lines += '  "schema": "' + $Table.schema + '",'
-    $lines += '  "asOf": "' + (ConvertTo-CuDay $Table.asOf) + '",'
-    $lines += '  "source": "' + $Table.source + '",'
-    $lines += '  "note": "' + $Table.note + '",'
+    $lines += '  "schema": ' + (ConvertTo-CuJsonString $Table.schema) + ','
+    $lines += '  "asOf": ' + (ConvertTo-CuJsonString (ConvertTo-CuDay $Table.asOf)) + ','
+    $lines += '  "source": ' + (ConvertTo-CuJsonString $Table.source) + ','
+    $lines += '  "note": ' + (ConvertTo-CuJsonString $Table.note) + ','
     $lines += '  "releases": {'
     $builds = @($Table.releases.PSObject.Properties)
     for ($b = 0; $b -lt $builds.Count; $b++) {
-        $lines += '    "' + $builds[$b].Name + '": ['
+        $lines += '    ' + (ConvertTo-CuJsonString $builds[$b].Name) + ': ['
         $rows = @($builds[$b].Value)
         for ($r = 0; $r -lt $rows.Count; $r++) {
             $comma = ','; if ($r -eq $rows.Count - 1) { $comma = '' }
-            $lines += '      { "ubr": ' + $rows[$r].ubr + ', "kb": "' + $rows[$r].kb + '", "released": "' + (ConvertTo-CuDay $rows[$r].released) + '", "type": "' + $rows[$r].type + '" }' + $comma
+            $lines += '      { "ubr": ' + ([int]$rows[$r].ubr) + ', "kb": ' + (ConvertTo-CuJsonString $rows[$r].kb) + ', "released": ' + (ConvertTo-CuJsonString (ConvertTo-CuDay $rows[$r].released)) + ', "type": ' + (ConvertTo-CuJsonString $rows[$r].type) + ' }' + $comma
         }
         $comma = ','; if ($b -eq $builds.Count - 1) { $comma = '' }
         $lines += '    ]' + $comma
@@ -98,21 +145,40 @@ function ConvertTo-CuTableJson {
 }
 
 function Get-CuTableRefreshDecision {
-    # Pure: is the freshly read table worth a pull request? Only when the rows
-    # changed; the date alone does not make a pull request. Fewer rows than the
-    # current table is an error, never a refresh: a changed page layout must not
-    # silently shrink the table.
-    param($Current, $Fetched)
+    # Pure: is the freshly read table worth a pull request? When the rows
+    # changed, or (#507) when they did not but the table's date is older than
+    # RefreshAfterDays, so a quiet period does not trip the age check of the
+    # release. A build still on the page with fewer rows than the table has
+    # for it is an error, never a refresh: a changed page layout must not
+    # silently shrink the table. A build that left the page is kept
+    # (Merge-CuTable) and named in the reason; the table as a whole may then
+    # have more rows than the page (#507, a release after its end of support).
+    param($Current, $Fetched, [datetime]$Today = (Get-Date), [int]$RefreshAfterDays = 60)
     $count = { param($t) $n = 0; foreach ($p in @($t.releases.PSObject.Properties)) { $n += @($p.Value).Count }; $n }
     $now = & $count $Fetched
     if ($now -eq 0) { return [pscustomobject]@{ Action = 'Fail'; Reason = 'No rows were read from the page; its layout may have changed.' } }
     if ($null -eq $Current) { return [pscustomobject]@{ Action = 'PullRequest'; Reason = ('First table: ' + $now + ' rows.') } }
     $before = & $count $Current
-    if ($now -lt $before) { return [pscustomobject]@{ Action = 'Fail'; Reason = ('The page gave ' + $now + ' rows, the table has ' + $before + '. Not replaced; check the page layout.') } }
+    $kept = @()
+    foreach ($p in @($Current.releases.PSObject.Properties)) {
+        $onPage = $Fetched.releases.PSObject.Properties[$p.Name]
+        if ($null -eq $onPage) { $kept += $p.Name; continue }
+        $had = @($p.Value).Count; $has = @($onPage.Value).Count
+        if ($has -lt $had) { return [pscustomobject]@{ Action = 'Fail'; Reason = ('The page gave ' + $has + ' rows for build ' + $p.Name + ', the table has ' + $had + '. Not replaced; check the page layout.') } }
+    }
+    $keptText = ''
+    if ($kept.Count -gt 0) { $keptText = ' No longer on the page, rows kept: build ' + ($kept -join ', ') + '.' }
+    $merged = Merge-CuTable $Current $Fetched
+    $after = & $count $merged
     $a = (Get-CuTableRowKey $Current) -join "`n"
-    $b = (Get-CuTableRowKey $Fetched) -join "`n"
-    if ($a -eq $b) { return [pscustomobject]@{ Action = 'None'; Reason = ('No new update; the table has ' + $before + ' rows.') } }
-    return [pscustomobject]@{ Action = 'PullRequest'; Reason = ('The table grows from ' + $before + ' to ' + $now + ' rows, or its rows changed.') }
+    $b = (Get-CuTableRowKey $merged) -join "`n"
+    if ($a -ne $b) { return [pscustomobject]@{ Action = 'PullRequest'; Reason = ('The table grows from ' + $before + ' to ' + $after + ' rows, or its rows changed.' + $keptText) } }
+    $asOf = [datetime]::MinValue
+    $read = [datetime]::TryParseExact((ConvertTo-CuDay $Current.asOf), 'yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture, [Globalization.DateTimeStyles]::None, [ref]$asOf)
+    if (-not $read -or ($Today.Date - $asOf.Date).TotalDays -gt $RefreshAfterDays) {
+        return [pscustomobject]@{ Action = 'PullRequest'; Reason = ('No new update; the date of the table (' + (ConvertTo-CuDay $Current.asOf) + ') is refreshed after more than ' + $RefreshAfterDays + ' days.' + $keptText) }
+    }
+    return [pscustomobject]@{ Action = 'None'; Reason = ('No new update; the table has ' + $before + ' rows.' + $keptText) }
 }
 
 if (-not $LibraryOnly) {
@@ -126,7 +192,7 @@ if (-not $LibraryOnly) {
     $fetched = ConvertFrom-ReleaseHealthMarkdown -Markdown $markdown -Today (Get-Date) -Source $Url
     $current = $null
     if (Test-Path -LiteralPath $Path) { $current = Get-Content -LiteralPath $Path -Raw | ConvertFrom-Json }
-    $decision = Get-CuTableRefreshDecision -Current $current -Fetched $fetched
+    $decision = Get-CuTableRefreshDecision -Current $current -Fetched $fetched -Today (Get-Date)
     Write-Output ('CU table: ' + $decision.Action + ' - ' + $decision.Reason)
     if ($env:GITHUB_OUTPUT) {
         'action=' + $decision.Action | Out-File -Append -FilePath $env:GITHUB_OUTPUT -Encoding utf8
@@ -134,6 +200,7 @@ if (-not $LibraryOnly) {
     }
     if ($decision.Action -eq 'Fail') { throw $decision.Reason }
     if ($decision.Action -eq 'PullRequest') {
-        [IO.File]::WriteAllText((Join-Path (Get-Location) $Path), (ConvertTo-CuTableJson $fetched), (New-Object System.Text.UTF8Encoding($false)))
+        $target = Resolve-CuTablePath $Path (Get-Location).Path
+        [IO.File]::WriteAllText($target, (ConvertTo-CuTableJson (Merge-CuTable $current $fetched)), (New-Object System.Text.UTF8Encoding($false)))
     }
 }
