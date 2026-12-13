@@ -1,8 +1,8 @@
 <#
 ===============================================================================
  SCRIPT NAME : Windows-IPU-Readiness-Assessment.ps1
- VERSION     : 4.9.1
- RELEASE DATE: 2026-11-23
+ VERSION     : 4.10.0
+ RELEASE DATE: 2026-12-13
  PURPOSE     : Windows Server in-place upgrade (IPU) readiness assessment and
                post-upgrade verification, with a self-contained HTML report
                and a JSON result file written on the assessed server.
@@ -88,6 +88,14 @@
     load, nothing is collected. The Pester tests use this.
 
 .VERSION HISTORY
+    4.10.0 - The installed cumulative update, by build and update revision.
+            Features removed in a release the upgrade skips (Identity
+            Management for UNIX blocks Setup). Fixes from the review of
+            4.9.1: checks that stopped on an unreadable value (Group
+            Policy, VSS writers), false "lost" rows in the Post
+            comparison, a baseline that is not this server's Pre result,
+            commands of several lines, the Setup scan and the licence
+            terms, JSON on Windows PowerShell 4.0.
     4.9.1 - End-of-life: two releases that the installed version cannot tell
             apart give a MANUAL row that names both, not the first in the
             list.
