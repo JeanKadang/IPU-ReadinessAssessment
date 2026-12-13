@@ -14,6 +14,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- A release dry run started from a branch no longer waits five minutes and fails (#506). CI runs on push only for `main`, so the dry run found no push run for its commit. It now uses the pull request run of the branch head, goes on without one after a minute, and says so in the run summary. A real release still needs `main` and a green push run.
 - `pwsh ./build/Invoke-Local.ps1 -Task Lint,Test,Smoke`, the command the documentation gives, works (#505). Started that way the task list arrives as one string, which the parameter check refused. The list is now split in the script, and an unknown task is reported by name with the allowed ones.
 - A CI run on `main` is no longer cancelled by the next merge (#508). Two merges in a row left the first commit without a finished run, which the release workflow needs. Only superseded pull request runs are cancelled now, and the release workflow runs one at a time.
 - `INFO` badges in the fleet overview are visible (#484). The overview had no colour for them, so the end-of-life rows "ends soon" and "security fixes only" showed white text on white. In the per-server report's dark theme, the Change tag of a command and the links in banners and in the SPECIAL section are now readable (at least 4.5:1), and a link shows keyboard focus in both reports.
