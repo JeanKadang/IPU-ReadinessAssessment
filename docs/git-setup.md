@@ -48,7 +48,7 @@ Replace `Your Name` with the name you want shown on your commits.
 | GitHub **noreply** address: `<id>+<login>@users.noreply.github.com` | Recommended. Links commits to your profile without exposing your real email. Works even if GitHub's "block command line pushes that expose my email" setting is on |
 | Your own email | It must be a **verified** email on your GitHub account (Settings, Emails), otherwise commits are not linked to you |
 
-The example above is for the GitHub account `Micker71`. For another account, find your number with:
+Replace `12345678` and `your-login` above with your GitHub account ID and username. Find your number with:
 
 ```powershell
 gh api user --jq .id

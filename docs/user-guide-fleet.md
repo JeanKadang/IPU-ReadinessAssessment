@@ -86,7 +86,7 @@ replace reading the server's own report.
 | Windows Projects | A SPECIAL cluster node: the base cluster. What runs on the cluster (SQL, for example) adds its own team |
 | DBA Team (type) | A database engine, with the type in brackets: SQL Server (`SQL` rows), Oracle (the database service, not a client-only install), MySQL, PostgreSQL, Db2. Several types: `DBA Team (SQL Server/Oracle)` |
 | Exchange | An Exchange BLOCKER or ACTION |
-| Team Backup | Backup infrastructure only: a backup server, proxy, storage agent or media agent (Veeam Backup & Replication, a Veeam proxy, a Spectrum Protect server or storage agent, a Commvault MediaAgent). A plain backup client is the Windows Team's |
+| Team Backup | Backup infrastructure only: a backup server, proxy, storage agent or media agent (Veeam Backup & Replication, a Veeam proxy, a Spectrum Protect server or storage agent, a Commvault CommServe or MediaAgent). A plain backup client is the Windows Team's |
 | Security Team (AV) | An antivirus/EDR agent or security tool to check for the target (`ANTIVIRUS` or `SECURITY` WARNING, not AppLocker, Secure Boot, TPM, BitLocker or filter drivers). The Windows Team deploys the agent; the backend and policy are the Security Team's |
 | Network Team | A switch-dependent NIC team (LBFO mode LACP or Static): the switch ports are changed before the upgrade and back after it |
 | VDI / Endpoint Team | A VDI host (Citrix VDA, Horizon Agent): no in-place upgrade, the server goes to that team (#376) |

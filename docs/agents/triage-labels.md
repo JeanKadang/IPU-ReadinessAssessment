@@ -13,5 +13,3 @@ The skills speak in terms of five canonical triage roles. This file maps those r
 These are state labels. They sit next to the priority (`P0` to `P3`) and category labels that every issue in this repo also carries, and never replace them.
 
 When a skill mentions a role (e.g. "apply the AFK-ready triage label"), use the corresponding label string from this table.
-
-Edit the "Label in our tracker" column to match whatever vocabulary you actually use.
