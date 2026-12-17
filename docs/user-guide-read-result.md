@@ -210,7 +210,8 @@ mindmap
       Remote Desktop Services
       Failover clustering
       File shares
-      Print server and backup
+      Print server
+      Print server backup
       SPECIAL server
     Security and access
       Domain role and access
@@ -223,6 +224,8 @@ mindmap
       Backup and VSS
       Services
       Scheduled tasks
+      Products for end-of-life checks
+      End-of-life snapshot
       Standard change checklist
     Windows health
       DISM ScanHealth

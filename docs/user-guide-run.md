@@ -357,6 +357,7 @@ flowchart LR
     S -->|OK| G[Proceed to change]
     S -->|WARNING / MANUAL| P[Plan and review]
     S -->|ACTION / BLOCKER| X[Do not proceed]
+    S -->|SPECIAL| SP[Separate plan needed]
 ```
 
 ## Safety and side effects

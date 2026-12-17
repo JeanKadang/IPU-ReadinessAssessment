@@ -1,7 +1,7 @@
 # ADR 0009: The parent of the output folder is not checked; three redaction gaps stay best effort
 
 - **Status:** Accepted (2026-11-23, issue #451)
-- **Decided by:** maintainers; proposed with the fix for #451 and open for the repository owner (JeanKadang) to confirm on the pull request.
+- **Decided by:** maintainers; accepted with the fix for #451.
 
 ## Context
 

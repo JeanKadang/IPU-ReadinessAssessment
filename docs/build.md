@@ -20,6 +20,7 @@ through SA, as before.
 | `30-core.ps1` | Shared helpers: results, logging, CIM/registry access, redaction |
 | `35-check-data.ps1` | The owner of each key of `$script:Data` and each list of its `Snapshot` (see *Check data* below) |
 | `40-decision-rules.ps1` | Pure decision functions (unit-tested) |
+| `41-cu-table.ps1` | Cumulative update table lookup and age checks (reads `src/cu-table.json`) |
 | `50-checks.ps1` | `Register-AssessmentCheck`: the list of checks in run order (id, name, phase, the function that runs it) |
 | `51-checks-health.ps1` ... `56-checks-backup-services.ps1` | One function per check (`Invoke-<Name>Check`), one part for each chapter of [checks.md](checks.md): health (with the slow DISM, SFC and compatibility checks), workloads, hardware, storage and network, access and security, backup and services |
 | `60-report.ps1` | HTML and JSON report |

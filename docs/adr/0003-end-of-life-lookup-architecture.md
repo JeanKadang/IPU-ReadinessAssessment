@@ -101,5 +101,6 @@ endoflife.date contributors.` The snapshot file also records the date it was tak
   route.
 - Follow-up work, tracked on #266. Done: the shared source part and the build change for it (#275), the shipped
   snapshot and its monthly refresh (#285), detection of the products and the `EolCandidates` field in the result
-  JSON (#286), the verdicts in the assessment and the merged report (#275), and recognising 2008 and 2008 R2 as a
-  source release (#276, 4.8.0).
+  JSON (#286), the verdicts in the assessment and the merged report (#275), recognising 2008 and 2008 R2 as a
+  source release (#276, 4.8.0), and later hardening in #388 (ambiguous release ties fall back to MANUAL, plus
+  file probes for unpacked PHP and Apache HTTP Server installations).

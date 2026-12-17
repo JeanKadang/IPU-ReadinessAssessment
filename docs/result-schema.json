@@ -94,6 +94,7 @@
     "Special": {
       "description": "SPECIAL server (from 4.5.0): not a standard in-place upgrade. Null otherwise.",
       "type": ["object", "null"],
+      "required": ["Kind", "Title", "Banner", "Facts", "Risks", "Options"],
       "properties": {
         "Kind": { "enum": ["Cluster", "DomainController"] },
         "Title": { "type": "string" },
@@ -104,10 +105,13 @@
           "type": "array",
           "items": {
             "type": "object",
-            "properties": { "Text": { "type": "string" }, "Url": { "$ref": "#/definitions/text" }, "Title": { "$ref": "#/definitions/text" } }
+            "required": ["Text", "Url", "Title"],
+            "properties": { "Text": { "type": "string" }, "Url": { "$ref": "#/definitions/text" }, "Title": { "$ref": "#/definitions/text" } },
+            "additionalProperties": false
           }
         }
-      }
+      },
+      "additionalProperties": false
     },
     "EolCandidates": {
       "type": "array",

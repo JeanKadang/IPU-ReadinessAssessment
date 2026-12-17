@@ -33,6 +33,7 @@ real script on Windows PowerShell 5.1 and PowerShell 7 and validates both files 
 | `Overall` | `SPECIAL`, `BLOCKER`, `ACTION`, `WARNING`, `MANUAL`, `OK` | Worst status among rows of kind `Finding` |
 | `Counts` | object | Number of `Finding` rows per status: `SPECIAL` (from 4.5.0), `BLOCKER`, `ACTION`, `WARNING`, `MANUAL` |
 | `Facts` | object | The summary at the top of the report (below) |
+| `Special` | object or `null`, optional | SPECIAL server details (cluster node or domain controller), from 4.5.0 (below). `null` for a standard server |
 | `Results` | array | Every row of the report (below) |
 | `CheckRuns` | array | One entry per check: did it complete (below) |
 | `Snapshot` | object | Server state used by the post-upgrade comparison (below) |
