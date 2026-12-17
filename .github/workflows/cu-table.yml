@@ -36,7 +36,7 @@ jobs:
         if: steps.fetch.outputs.action == 'PullRequest'
         shell: pwsh
         run: ./build/Test-CuTable.ps1 -Path src/cu-table.json -CheckAge
-      - name: Open the pull request
+      - name: Open or update the pull request
         if: steps.fetch.outputs.action == 'PullRequest'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -49,8 +49,12 @@ jobs:
           git add src/cu-table.json
           git commit -m "data: refresh the cumulative update table" -m "$REASON"
           git push --force origin "$branch"
-          gh pr create --base main --head "$branch" --title "data: refresh the cumulative update table" \
-            --body "Refs #267
-
-          $REASON Read from Microsoft's Windows Server release information page (facts only). Review the diff of src/cu-table.json, then merge." \
-            --label documentation
+          body=$(printf 'Refs #267\n\n%s Read from Microsoft'\''s Windows Server release information page (facts only). Review the diff of src/cu-table.json, then merge.' "$REASON")
+          existing_pr=$(gh pr list --base main --head "$branch" --state open --json number --jq '.[0].number // empty')
+          if [ -n "$existing_pr" ]; then
+            gh pr edit "$existing_pr" --body "$body"
+          else
+            gh pr create --base main --head "$branch" --title "data: refresh the cumulative update table" \
+              --body "$body" \
+              --label tooling
+          fi

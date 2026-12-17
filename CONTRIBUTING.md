@@ -90,6 +90,8 @@ Pester and PSScriptAnalyzer are installed by `build/Install-CiModule.ps1` at the
 A newer push cancels the run still in progress on the same branch. Job names are stable, so the ruleset on `main` requires them by name: **required** are `pester (Windows PowerShell 5.1)`, `pester (PowerShell 7)`, `pester (unelevated)` (#394), the four `smoke` jobs and `lint (PSScriptAnalyzer)`. **Not required** (a pull request can merge while they are red, so look at them): `pester (strict-mode finder)` (a finder by design) and the workflows that only keep an issue up to date. The "CI failed on main" issue names the result of `pester`, `unelevated`, `smoke` and `lint`. When GitHub retires or adds a Windows Server image, change
 the `smoke` matrix in `.github/workflows/ci.yml` and this table in the same pull request.
 
+Pull requests opened by `github-actions[bot]` (from the `CU table` and `EOL snapshot` refresh workflows) use `GITHUB_TOKEN`, so CI checks do not start automatically and workflow runs can stall in `action_required` awaiting maintainer approval. A maintainer approves any pending run in the pull request or **Actions** tab (or closes and reopens the pull request) so the required checks run before merge.
+
 ## Release checklist
 
 CI covers Windows PowerShell 5.1 and PowerShell 7 on Windows Server 2022 and 2025. It has **no PowerShell 4.0** (Windows
