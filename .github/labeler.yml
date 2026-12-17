@@ -18,6 +18,10 @@ documentation:
           - 'CONTRIBUTING.md'
           - 'SECURITY.md'
           - 'AGENTS.md'
+          - 'CHANGELOG.md'
+          - 'GLOSSARY.md'
+          - 'CODE_OF_CONDUCT.md'
+          - 'CLAUDE.md'
 
 testing:
   - head-branch: ['^test/']

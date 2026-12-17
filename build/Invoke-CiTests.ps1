@@ -31,12 +31,18 @@ function Write-Annotation([string]$Level, [string]$Title, [string]$Message) {
     Write-Host ('::{0} title={1}::{2}' -f $Level, $t, $m)
 }
 
+$prevStrictMode = $env:IPU_TEST_STRICT_MODE
+$prevStrictLog = $env:IPU_TEST_STRICT_LOG
+$strictLogFile = $null
 if ($StrictModeFinder) {
     $env:IPU_TEST_STRICT_MODE = '2.0'
     # Errors raised inside a check body, recorded by the fake server's check
     # invoker (the check runner itself turns them into MANUAL rows).
-    $env:IPU_TEST_STRICT_LOG = Join-Path ([IO.Path]::GetTempPath()) ('ipu-strict-' + [guid]::NewGuid().ToString('N') + '.log')
+    $strictLogFile = Join-Path ([IO.Path]::GetTempPath()) ('ipu-strict-' + [guid]::NewGuid().ToString('N') + '.log')
+    $env:IPU_TEST_STRICT_LOG = $strictLogFile
 }
+$exitCode = 0
+try {
 $config = New-PesterConfiguration
 $config.Run.Path = $Path
 $config.Run.PassThru = $true
@@ -130,6 +136,21 @@ if ($StrictModeFinder) {
         foreach ($g in $groups) { $sum += ('| {0} | {1} | {2} |' -f $g.Count, ($g.Name -replace '\|', '/'), ($g.Group[0].Test -replace '\|', '/')) }
         $sum -join "`n" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
     }
-    exit 0
+    $exitCode = 0
+} elseif ($result.Result -ne 'Passed' -or $gateFailed) {
+    $exitCode = 1
 }
-if ($result.Result -ne 'Passed' -or $gateFailed) { exit 1 }
+} finally {
+    if ($StrictModeFinder) {
+        if ($null -eq $prevStrictMode) {
+            if (Test-Path Env:IPU_TEST_STRICT_MODE) { Remove-Item Env:IPU_TEST_STRICT_MODE }
+        } else { $env:IPU_TEST_STRICT_MODE = $prevStrictMode }
+        if ($null -eq $prevStrictLog) {
+            if (Test-Path Env:IPU_TEST_STRICT_LOG) { Remove-Item Env:IPU_TEST_STRICT_LOG }
+        } else { $env:IPU_TEST_STRICT_LOG = $prevStrictLog }
+        if ($strictLogFile -and (Test-Path -LiteralPath $strictLogFile)) {
+            Remove-Item -LiteralPath $strictLogFile -Force -ErrorAction SilentlyContinue
+        }
+    }
+}
+exit $exitCode

@@ -35,7 +35,10 @@ $computer = ($env:COMPUTERNAME -replace '[^A-Za-z0-9_.-]', '_')
 
 function Invoke-Assessment([string]$Mode, [string]$Folder = $reports, [string]$Extra = '') {
     # -Command (not -File) so that [bool] parameters receive real booleans.
-    $command = "& '" + $scriptPath + "' -AssessmentMode " + $Mode + " -ReportDirectory '" + $Folder + "' -EvidenceRoot '" + $evidence + "' -RunDISMScanHealth `$false -RunSFCVerifyOnly `$false " + $Extra + "; exit `$LASTEXITCODE"
+    $escScript = $scriptPath -replace "'", "''"
+    $escFolder = $Folder -replace "'", "''"
+    $escEvidence = $evidence -replace "'", "''"
+    $command = "& '" + $escScript + "' -AssessmentMode " + $Mode + " -ReportDirectory '" + $escFolder + "' -EvidenceRoot '" + $escEvidence + "' -RunDISMScanHealth `$false -RunSFCVerifyOnly `$false " + $Extra + "; exit `$LASTEXITCODE"
     $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($command))
     $sw = [Diagnostics.Stopwatch]::StartNew()
     $output = @(& $engine -NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand $encoded 2>&1 | ForEach-Object { [string]$_ })
@@ -65,7 +68,9 @@ function Test-ResultJson([string]$JsonPath, [string]$Mode) {
     if ($pwsh) {
         # Schema validation needs PowerShell 7 (Test-Json -Schema); the JSON
         # itself may have been written by Windows PowerShell 5.1.
-        $check = "`$ErrorActionPreference='Stop'; try { if (Test-Json -Json ([IO.File]::ReadAllText('" + $JsonPath + "')) -Schema ([IO.File]::ReadAllText('" + $schemaPath + "'))) { 'VALID' } } catch { 'INVALID: ' + `$_.Exception.Message + ' ' + (`$_.ErrorDetails | Out-String) }"
+        $escJson = $JsonPath -replace "'", "''"
+        $escSchema = $schemaPath -replace "'", "''"
+        $check = "`$ErrorActionPreference='Stop'; try { if (Test-Json -Json ([IO.File]::ReadAllText('" + $escJson + "')) -Schema ([IO.File]::ReadAllText('" + $escSchema + "'))) { 'VALID' } } catch { 'INVALID: ' + `$_.Exception.Message + ' ' + (`$_.ErrorDetails | Out-String) }"
         $verdict = (& $pwsh.Source -NoProfile -NonInteractive -Command $check 2>&1 | Out-String).Trim()
         Assert-That ($verdict -eq 'VALID') ('JSON matches docs/result-schema.json (' + $Mode + ')' + $(if ($verdict -ne 'VALID') { ': ' + $verdict } else { '' }))
     } else {
