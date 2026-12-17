@@ -43,7 +43,7 @@ jobs:
           }
           "action=$($d.Action)" | Out-File -Append -FilePath $env:GITHUB_OUTPUT -Encoding utf8
           "reason=$($d.Reason)" | Out-File -Append -FilePath $env:GITHUB_OUTPUT -Encoding utf8
-      - name: Open the pull request
+      - name: Open or update the pull request
         if: steps.fetch.outputs.action == 'PullRequest'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -56,8 +56,12 @@ jobs:
           git add src/eol-snapshot.json
           git commit -m "data: refresh the end-of-life snapshot" -m "$REASON"
           git push --force origin "$branch"
-          gh pr create --base main --head "$branch" --title "data: refresh the end-of-life snapshot" \
-            --body "Refs #285
-
-          $REASON Fetched from endoflife.date (MIT licence, notice kept in the file). Review the diff of src/eol-snapshot.json, then merge." \
-            --label documentation
+          body=$(printf 'Refs #285\n\n%s Fetched from endoflife.date (MIT licence, notice kept in the file). Review the diff of src/eol-snapshot.json, then merge.' "$REASON")
+          existing_pr=$(gh pr list --base main --head "$branch" --state open --json number --jq '.[0].number // empty')
+          if [ -n "$existing_pr" ]; then
+            gh pr edit "$existing_pr" --body "$body"
+          else
+            gh pr create --base main --head "$branch" --title "data: refresh the end-of-life snapshot" \
+              --body "$body" \
+              --label tooling
+          fi
