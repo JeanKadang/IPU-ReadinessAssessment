@@ -55,7 +55,8 @@ if ($Check) {
     $same = ($current.Length -eq $built.Length)
     if ($same) { for ($i = 0; $i -lt $built.Length; $i++) { if ($current[$i] -ne $built[$i]) { $same = $false; break } } }
     if (-not $same) {
-        Write-Host ('::error title=Built file out of date::' + (Split-Path -Leaf $OutputPath) + ' does not match its parts. Edit the parts in src/assessment/ and run build/Build-Script.ps1; never edit the built file by hand.')
+        $partsDir = (Split-Path -Parent $Manifest) -replace '\\', '/'
+        Write-Host ('::error title=Built file out of date::' + (Split-Path -Leaf $OutputPath) + ' does not match its parts in ' + $partsDir + '. Edit the parts and run build/Build-Script.ps1; never edit the built file by hand.')
         exit 1
     }
     Write-Host ('Built file is up to date: ' + (Split-Path -Leaf $OutputPath) + ' (' + $built.Length + ' bytes)')

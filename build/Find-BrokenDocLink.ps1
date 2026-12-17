@@ -107,7 +107,7 @@ function Get-DocLinkFile {
     # written and are not checked.
     param([Parameter(Mandatory = $true)][string]$RepoRoot)
     $names = New-Object Collections.Generic.List[string]
-    foreach ($n in 'README.md', 'CONTRIBUTING.md', 'SECURITY.md', 'AGENTS.md', 'GLOSSARY.md') {
+    foreach ($n in 'README.md', 'CONTRIBUTING.md', 'SECURITY.md', 'AGENTS.md', 'GLOSSARY.md', 'CHANGELOG.md', 'CLAUDE.md', 'CODE_OF_CONDUCT.md') {
         if (Test-Path -LiteralPath (Join-Path $RepoRoot $n)) { $names.Add($n) }
     }
     foreach ($d in 'docs', 'docs/adr', 'docs/agents') {

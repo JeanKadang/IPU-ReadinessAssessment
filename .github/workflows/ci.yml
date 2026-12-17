@@ -190,5 +190,5 @@ jobs:
           if [ -n "$existing" ]; then
             gh issue comment "$existing" --body "$body"
           else
-            gh issue create --title "$title" --body "$body" --label bug --label testing
+            gh issue create --title "$title" --body "$body" --label P1 --label bug --label testing
           fi

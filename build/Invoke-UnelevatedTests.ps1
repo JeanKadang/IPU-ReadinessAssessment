@@ -28,14 +28,14 @@ $plain = (-join (1..20 | ForEach-Object { $chars[(Get-Random -Maximum $chars.Len
 $secure = ConvertTo-SecureString $plain -AsPlainText -Force
 
 $exitCode = 1
+$inf = Join-Path $env:TEMP 'ipu-rights.inf'
+$db = Join-Path $env:TEMP 'ipu-rights.sdb'
 try {
     New-LocalUser -Name $name -Password $secure -PasswordNeverExpires -AccountNeverExpires -Description 'Temporary CI user for unelevated tests' | Out-Null
     Add-LocalGroupMember -Group (Get-LocalGroup -SID 'S-1-5-32-545') -Member $name
     $sid = (Get-LocalUser -Name $name).SID.Value
 
     # A standard user may not log on as a batch job by default; grant it.
-    $inf = Join-Path $env:TEMP 'ipu-rights.inf'
-    $db = Join-Path $env:TEMP 'ipu-rights.sdb'
     & secedit.exe /export /cfg $inf /areas USER_RIGHTS | Out-Null
     $lines = @(Get-Content -LiteralPath $inf)
     $found = $false
@@ -78,5 +78,8 @@ try {
 } finally {
     Unregister-ScheduledTask -TaskName $task -Confirm:$false -ErrorAction SilentlyContinue
     Remove-LocalUser -Name $name -ErrorAction SilentlyContinue
+    foreach ($tmp in @($work, $inf, $db)) {
+        if ($tmp -and (Test-Path -LiteralPath $tmp)) { Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue }
+    }
 }
 exit $exitCode

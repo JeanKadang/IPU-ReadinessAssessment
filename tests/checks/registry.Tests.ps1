@@ -12,7 +12,7 @@ BeforeAll { . (Join-Path $PSScriptRoot 'FakeServer.ps1') }
 AfterAll { Remove-Item Env:\IPU_ASSESSMENT_LIBRARY_ONLY -ErrorAction SilentlyContinue }
 
 Describe 'Check registry' {
-    It 'registers 36 checks with unique ids' {
+    It 'registers 38 checks with unique ids' {
         $script:AllChecks.Count | Should -Be 38
         @($script:AllChecks | Group-Object Id | Where-Object { $_.Count -gt 1 }).Count | Should -Be 0
     }
