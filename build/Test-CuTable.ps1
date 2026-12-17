@@ -13,8 +13,17 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+$prevLibraryOnly = $env:IPU_ASSESSMENT_LIBRARY_ONLY
 $env:IPU_ASSESSMENT_LIBRARY_ONLY = '1'
-. (Join-Path $PSScriptRoot '..\src\Windows-IPU-Readiness-Assessment.ps1')
+try {
+    . (Join-Path $PSScriptRoot '..\src\Windows-IPU-Readiness-Assessment.ps1')
+} finally {
+    if ($null -eq $prevLibraryOnly) {
+        if (Test-Path Env:IPU_ASSESSMENT_LIBRARY_ONLY) { Remove-Item Env:IPU_ASSESSMENT_LIBRARY_ONLY }
+    } else {
+        $env:IPU_ASSESSMENT_LIBRARY_ONLY = $prevLibraryOnly
+    }
+}
 $problems = @()
 $table = $null
 try { $table = Get-Content -LiteralPath $Path -Raw | ConvertFrom-Json } catch { $problems += ('The table could not be read: ' + $_.Exception.Message) }

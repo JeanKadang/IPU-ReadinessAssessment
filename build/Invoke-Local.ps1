@@ -97,8 +97,11 @@ Set-Location -LiteralPath $root
 $workflow = [IO.File]::ReadAllText((Join-Path $root '.github/workflows/ci.yml'))
 $tasks = @(Resolve-LocalTask -Task $Task)
 $shell = if (Get-Command pwsh -ErrorAction SilentlyContinue) { 'pwsh' } else { 'powershell' }
-$identity = [Security.Principal.WindowsIdentity]::GetCurrent()
-$elevated = (New-Object Security.Principal.WindowsPrincipal($identity)).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+$elevated = $false
+if ($env:OS -eq 'Windows_NT') {
+    $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+    $elevated = (New-Object Security.Principal.WindowsPrincipal($identity)).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+}
 foreach ($w in @(Get-LocalWarning -IsElevated $elevated -Task $tasks -HasPowerShell7 ($shell -eq 'pwsh'))) { Write-Host ('WARNING: ' + $w) -ForegroundColor Yellow }
 
 function Invoke-Step {

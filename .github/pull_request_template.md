@@ -8,7 +8,7 @@ Refs #
 
 - [ ] `Invoke-Pester .\tests` passes
 - [ ] `build/Invoke-CiLint.ps1 -FailOn Warning` passes
-- [ ] Source changes were made in `src/assessment/` and `build/Build-Script.ps1` was run (the built file is committed)
+- [ ] Source changes were made in `src/assessment/`, `src/merge/` or `src/eol/` and `build/Build-Script.ps1` was run (the built file is committed)
 - [ ] `CHANGELOG.md` has an entry under *Unreleased* (user-visible changes)
 - [ ] `docs/checks.md` is updated for a new or changed check
 - [ ] The sample was regenerated (`build/New-SampleReport.ps1`) if the report changed

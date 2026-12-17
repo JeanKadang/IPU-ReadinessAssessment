@@ -9,20 +9,29 @@ param([ValidateSet('Error', 'Warning', 'Information')][string]$FailOn = 'Error')
 
 $ErrorActionPreference = 'Stop'
 Import-Module PSScriptAnalyzer
+$root = Split-Path -Parent $PSScriptRoot
+$settings = Join-Path $root 'PSScriptAnalyzerSettings.psd1'
+$settingsPs4 = Join-Path $root 'PSScriptAnalyzerSettings.PS4.psd1'
+$srcPath = Join-Path $root 'src'
 $findings = @()
 # src/ without -Recurse: the built scripts, not their parts in
 # src/assessment/ (the same code; ADR 0002, #151).
-$findings += @(Invoke-ScriptAnalyzer -Path src -Settings ./PSScriptAnalyzerSettings.psd1)
+$findings += @(Invoke-ScriptAnalyzer -Path $srcPath -Settings $settings)
 foreach ($p in 'build', 'tests') {
-    $findings += @(Invoke-ScriptAnalyzer -Path $p -Recurse -Settings ./PSScriptAnalyzerSettings.psd1)
+    $findings += @(Invoke-ScriptAnalyzer -Path (Join-Path $root $p) -Recurse -Settings $settings)
 }
 # Windows Server 2012 R2 / Windows PowerShell 4.0 compatibility of the
 # scripts that run on servers (#94). CI itself has no PowerShell 4.0.
-$findings += @(Invoke-ScriptAnalyzer -Path src -Settings ./PSScriptAnalyzerSettings.PS4.psd1)
+$findings += @(Invoke-ScriptAnalyzer -Path $srcPath -Settings $settingsPs4)
 foreach ($f in $findings) {
     $level = 'notice'
     if ([string]$f.Severity -eq 'Error') { $level = 'error' } elseif ([string]$f.Severity -eq 'Warning') { $level = 'warning' }
-    $file = (Resolve-Path -LiteralPath $f.ScriptPath -Relative) -replace '^\.[\\/]', '' -replace '\\', '/'
+    $file = $f.ScriptPath
+    if ($file.StartsWith($root, [StringComparison]::OrdinalIgnoreCase)) {
+        $file = $file.Substring($root.Length).TrimStart('\', '/') -replace '\\', '/'
+    } else {
+        $file = (Resolve-Path -LiteralPath $file -Relative) -replace '^\.[\\/]', '' -replace '\\', '/'
+    }
     Write-Host ('::{0} file={1},line={2},title={3}::{4}' -f $level, $file, $f.Line, $f.RuleName, ($f.Message -replace '\r?\n', ' '))
 }
 $order = @{ Information = 0; Warning = 1; Error = 2 }
