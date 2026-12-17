@@ -153,4 +153,4 @@ if ($StrictModeFinder) {
         }
     }
 }
-if ($exitCode -ne 0) { exit $exitCode }
+exit $exitCode
