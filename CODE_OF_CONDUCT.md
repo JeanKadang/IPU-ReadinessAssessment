@@ -59,8 +59,10 @@ representative at an online or offline event.
 ## Enforcement
 
 Instances of abusive, harassing, or otherwise unacceptable behavior may be
-reported to the community leaders responsible for enforcement at
-.
+reported to the repository maintainers
+([@JeanKadang](https://github.com/JeanKadang) or
+[@Micker71](https://github.com/Micker71)) via the contact details on their
+GitHub profiles.
 All complaints will be reviewed and investigated promptly and fairly.
 
 All community leaders are obligated to respect the privacy and security of the
