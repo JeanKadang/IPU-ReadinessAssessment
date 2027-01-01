@@ -1,5 +1,5 @@
 {
-  "asOf": "2026-12-01",
+  "asOf": "2027-01-01",
   "source": "https://endoflife.date",
   "license": "MIT",
   "licenseNotice": "Copyright 2020 endoflife.date contributors\n\nPermission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the \"Software\"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.",
@@ -134,8 +134,8 @@
         "cycle": "2.4",
         "releaseDate": "2012-02-21",
         "eol": false,
-        "latest": "2.4.71",
-        "latestReleaseDate": "2026-11-11",
+        "latest": "2.4.72",
+        "latestReleaseDate": "2026-12-09",
         "link": "https://downloads.apache.org/httpd/CHANGES_2.4",
         "lts": false
       },
@@ -172,8 +172,8 @@
         "cycle": "11",
         "releaseDate": "2026-11-10",
         "eol": "2028-11-14",
-        "latest": "11.0.0",
-        "latestReleaseDate": "2026-11-10",
+        "latest": "11.0.1",
+        "latestReleaseDate": "2026-12-08",
         "lts": false
       },
       {
@@ -181,8 +181,8 @@
         "releaseDate": "2025-11-11",
         "lts": true,
         "eol": "2028-11-14",
-        "latest": "10.0.15",
-        "latestReleaseDate": "2026-11-10"
+        "latest": "10.0.16",
+        "latestReleaseDate": "2026-12-08"
       },
       {
         "cycle": "9",
@@ -376,7 +376,7 @@
       {
         "cycle": "27",
         "releaseDate": "2026-09-22",
-        "eol": "2027-03-23",
+        "eol": "2027-03-09",
         "latest": "27.0.1.1+4",
         "latestReleaseDate": "2026-11-18",
         "lts": false
@@ -490,7 +490,7 @@
     "ibm-db2": [
       {
         "cycle": "12.1",
-        "staleReleaseThresholdDays": 730,
+        "staleReleaseThresholdDays": 1095,
         "releaseDate": "2024-11-14",
         "eol": false,
         "eoes": false,
@@ -890,16 +890,16 @@
         "cycle": "9.0",
         "releaseDate": "2026-09-30",
         "eol": "2031-10-31",
-        "latest": "9.0.8",
-        "latestReleaseDate": "2026-11-11",
+        "latest": "9.0.9",
+        "latestReleaseDate": "2026-12-09",
         "lts": false
       },
       {
         "cycle": "8.3",
         "releaseDate": "2026-05-31",
         "eol": "2029-10-31",
-        "latest": "8.3.17",
-        "latestReleaseDate": "2026-11-11",
+        "latest": "8.3.18",
+        "latestReleaseDate": "2026-12-09",
         "lts": false
       },
       {
@@ -925,8 +925,8 @@
         "cycle": "8.0",
         "releaseDate": "2024-10-31",
         "eol": "2029-10-31",
-        "latest": "8.0.38",
-        "latestReleaseDate": "2026-11-10",
+        "latest": "8.0.40",
+        "latestReleaseDate": "2026-12-09",
         "lts": false
       },
       {
@@ -963,8 +963,8 @@
         "cycle": "7.0",
         "releaseDate": "2023-08-31",
         "eol": "2027-08-31",
-        "latest": "7.0.48",
-        "latestReleaseDate": "2026-11-10",
+        "latest": "7.0.50",
+        "latestReleaseDate": "2026-12-09",
         "lts": false
       },
       {
@@ -1194,11 +1194,11 @@
         "releaseLabel": "2025",
         "releaseDate": "2025-11-18",
         "eol": "2036-01-06",
-        "latestGdr": "17.0.1155.3",
-        "latestGdrLink": "https://support.microsoft.com/help/5132748",
-        "latest": "17.0.5065.9 CU11",
-        "latestReleaseDate": "2026-11-12",
-        "link": "https://support.microsoft.com/help/5129223",
+        "latestGdr": "17.0.1165.4",
+        "latestGdrLink": "https://support.microsoft.com/help/5136058",
+        "latest": "17.0.5075.4 CU11+GDR",
+        "latestReleaseDate": "2026-12-08",
+        "link": "https://support.microsoft.com/help/5133577",
         "lts": false,
         "support": "2031-01-06",
         "extendedSupport": false
@@ -1209,11 +1209,11 @@
         "releaseLabel": "2022 '__CODENAME__'",
         "releaseDate": "2022-11-16",
         "eol": "2033-01-11",
-        "latestGdr": "16.0.1220.3",
-        "latestGdrLink": "https://support.microsoft.com/help/5132747",
-        "latest": "16.0.4325.4 CU28",
-        "latestReleaseDate": "2026-11-12",
-        "link": "https://support.microsoft.com/help/5125472",
+        "latestGdr": "16.0.1230.4",
+        "latestGdrLink": "https://support.microsoft.com/help/5136059",
+        "latest": "16.0.4335.5 CU28+GDR",
+        "latestReleaseDate": "2026-12-08",
+        "link": "https://support.microsoft.com/help/5133578",
         "lts": false,
         "support": "2028-01-11",
         "extendedSupport": false
@@ -1254,11 +1254,11 @@
         "releaseLabel": "2019 '__CODENAME__'",
         "releaseDate": "2019-11-04",
         "eol": "2030-01-08",
-        "latestGdr": "15.0.2210.4",
-        "latestGdrLink": "https://support.microsoft.com/help/5132751",
-        "latest": "15.0.4510.2 CU32+GDR",
-        "latestReleaseDate": "2026-11-10",
-        "link": "https://support.microsoft.com/help/5132745",
+        "latestGdr": "15.0.2220.5",
+        "latestGdrLink": "https://support.microsoft.com/help/5136061",
+        "latest": "15.0.4520.7 CU32+GDR",
+        "latestReleaseDate": "2026-12-08",
+        "link": "https://support.microsoft.com/help/5136060",
         "lts": false,
         "support": "2025-02-28",
         "extendedSupport": false
@@ -1314,11 +1314,11 @@
         "releaseLabel": "2017 '__CODENAME__'",
         "releaseDate": "2017-09-29",
         "eol": "2027-10-12",
-        "latestGdr": "14.0.2150.2",
-        "latestGdrLink": "https://support.microsoft.com/help/5132749",
-        "latest": "14.0.3570.2 CU31+GDR",
-        "latestReleaseDate": "2026-11-10",
-        "link": "https://support.microsoft.com/help/5132746",
+        "latestGdr": "14.0.2160.6",
+        "latestGdrLink": "https://support.microsoft.com/help/5136063",
+        "latest": "14.0.3580.5 CU31+GDR",
+        "latestReleaseDate": "2026-12-08",
+        "link": "https://support.microsoft.com/help/5136062",
         "lts": false,
         "support": "2022-10-11",
         "extendedSupport": false
@@ -1930,16 +1930,16 @@
         "releaseDate": "2026-05-13",
         "eol": false,
         "link": "https://nginx.org/en/CHANGES",
-        "latest": "1.31.10",
-        "latestReleaseDate": "2026-11-23",
+        "latest": "1.31.11",
+        "latestReleaseDate": "2026-12-09",
         "lts": false
       },
       {
         "cycle": "1.30",
         "releaseDate": "2026-04-14",
         "eol": false,
-        "latest": "1.30.8",
-        "latestReleaseDate": "2026-11-23",
+        "latest": "1.30.9",
+        "latestReleaseDate": "2026-12-09",
         "lts": false
       },
       {
@@ -2204,8 +2204,8 @@
         "releaseDate": "2026-05-05",
         "lts": "2026-10-28",
         "eol": "2029-04-30",
-        "latest": "26.14.0",
-        "latestReleaseDate": "2026-11-30",
+        "latest": "26.15.1",
+        "latestReleaseDate": "2026-12-17",
         "support": "2027-10-27",
         "extendedSupport": false
       },
@@ -2224,8 +2224,8 @@
         "releaseDate": "2025-05-06",
         "lts": "2025-10-28",
         "eol": "2028-04-30",
-        "latest": "24.23.0",
-        "latestReleaseDate": "2026-11-30",
+        "latest": "24.24.0",
+        "latestReleaseDate": "2026-12-09",
         "support": "2026-10-20",
         "extendedSupport": false
       },
@@ -2244,8 +2244,8 @@
         "releaseDate": "2024-04-24",
         "lts": "2024-10-29",
         "eol": "2027-04-30",
-        "latest": "22.23.5",
-        "latestReleaseDate": "2026-11-11",
+        "latest": "22.24.0",
+        "latestReleaseDate": "2026-12-09",
         "support": "2025-10-21",
         "extendedSupport": true
       },
@@ -2468,8 +2468,8 @@
         "cycle": "4.1",
         "releaseDate": "2026-10-23",
         "eol": "2027-11-23",
-        "latest": "4.1.0",
-        "latestReleaseDate": "2026-10-23",
+        "latest": "4.1.1",
+        "latestReleaseDate": "2026-12-01",
         "link": "https://github.com/openssl/openssl/blob/master/CHANGES.md#openssl-41",
         "lts": false,
         "extendedSupport": false
@@ -2478,8 +2478,8 @@
         "cycle": "4.0",
         "releaseDate": "2026-04-14",
         "eol": "2027-05-14",
-        "latest": "4.0.3",
-        "latestReleaseDate": "2026-09-29",
+        "latest": "4.0.4",
+        "latestReleaseDate": "2026-12-01",
         "link": "https://github.com/openssl/openssl/blob/master/CHANGES.md#openssl-40",
         "lts": false,
         "extendedSupport": false
@@ -2499,8 +2499,8 @@
         "lts": true,
         "releaseDate": "2025-04-08",
         "eol": "2030-04-08",
-        "latest": "3.5.9",
-        "latestReleaseDate": "2026-09-29",
+        "latest": "3.5.10",
+        "latestReleaseDate": "2026-12-01",
         "link": "https://github.com/openssl/openssl/blob/master/CHANGES.md#openssl-35",
         "extendedSupport": false
       },
@@ -2617,7 +2617,9 @@
         "releaseDate": "2023-09-19",
         "lts": true,
         "eol": "2031-12-31",
-        "link": "https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/index.html",
+        "latest": "23.26.4",
+        "latestReleaseDate": "2026-10-20",
+        "link": "https://docs.oracle.com/en/database/oracle/oracle-database/26/nfcoa/ru23_26_4.html",
         "extendedSupport": true
       },
       {
@@ -2625,7 +2627,9 @@
         "releaseLabel": "21c",
         "releaseDate": "2021-08-13",
         "eol": "2027-07-31",
-        "link": "https://docs.oracle.com/en/database/oracle/oracle-database/21/whats-new.html",
+        "latest": "21.24",
+        "latestReleaseDate": "2026-10-20",
+        "link": "https://docs.oracle.com/en/database/oracle/oracle-database/21/newft/new-features-21c-release-updates.html",
         "lts": false,
         "extendedSupport": false
       },
@@ -2635,7 +2639,9 @@
         "releaseDate": "2019-04-25",
         "lts": true,
         "eol": "2029-12-31",
-        "link": "https://docs.oracle.com/en/database/oracle/oracle-database/19/whats-new.html",
+        "latest": "19.33",
+        "latestReleaseDate": "2026-10-20",
+        "link": "https://docs.oracle.com/en/database/oracle/oracle-database/19/newft/ru-19-33.html",
         "extendedSupport": "2032-12-31"
       },
       {
@@ -2643,6 +2649,8 @@
         "releaseLabel": "18c",
         "releaseDate": "2018-07-23",
         "eol": "2021-06-30",
+        "latest": "18.14",
+        "latestReleaseDate": "2021-04-20",
         "link": "https://docs.oracle.com/en/database/oracle/oracle-database/18/whats-new.html",
         "lts": false,
         "extendedSupport": false
@@ -2652,6 +2660,8 @@
         "releaseLabel": "12c Release 2",
         "releaseDate": "2017-03-01",
         "eol": "2022-03-31",
+        "latest": "12.2.0.1",
+        "latestReleaseDate": "2017-03-01",
         "link": "https://docs.oracle.com/en/database/oracle/oracle-database/12.2/whats-new.html",
         "lts": false,
         "extendedSupport": false
@@ -2662,6 +2672,8 @@
         "lts": true,
         "releaseDate": "2013-06-25",
         "eol": "2018-07-31",
+        "latest": "12.1.0.2",
+        "latestReleaseDate": "2014-07-22",
         "link": "https://docs.oracle.com/database/121/index.htm",
         "extendedSupport": "2022-07-31"
       },
@@ -2671,6 +2683,8 @@
         "lts": true,
         "releaseDate": "2009-09-01",
         "eol": "2015-01-31",
+        "latest": "11.2.0.4",
+        "latestReleaseDate": "2013-08-27",
         "link": "https://docs.oracle.com/cd/E11882_01/index.htm",
         "extendedSupport": "2020-12-31"
       },
@@ -2680,6 +2694,8 @@
         "lts": true,
         "releaseDate": "2007-08-09",
         "eol": "2012-08-31",
+        "latest": "11.1.0.7",
+        "latestReleaseDate": "2008-09-18",
         "link": "https://docs.oracle.com/cd/B28359_01/index.htm",
         "extendedSupport": "2015-08-31"
       },
@@ -2689,6 +2705,8 @@
         "lts": true,
         "releaseDate": "2005-07-11",
         "eol": "2010-07-31",
+        "latest": "10.2.0.5",
+        "latestReleaseDate": "2010-04-29",
         "link": "https://docs.oracle.com/cd/B19306_01/nav/portal_1.htm",
         "extendedSupport": "2015-07-31"
       },
@@ -2698,6 +2716,8 @@
         "lts": true,
         "releaseDate": "2003-09-08",
         "eol": "2009-01-31",
+        "latest": "10.1.0.5",
+        "latestReleaseDate": "2006-02-24",
         "link": "https://www.oracle.com/database/technologies/database10g-doc.html",
         "extendedSupport": "2012-01-01"
       },
@@ -2707,6 +2727,8 @@
         "lts": true,
         "releaseDate": "2002-05-01",
         "eol": "2007-07-31",
+        "latest": "9.2.0.8",
+        "latestReleaseDate": "2006-08-22",
         "link": "https://web.archive.org/web/20230921152724/https://www.oracle.com/database/technologies/oracle9i.html",
         "extendedSupport": "2010-07-31"
       },
@@ -2715,6 +2737,8 @@
         "releaseLabel": "9i Release 1",
         "releaseDate": "2001-06-01",
         "eol": "2003-12-31",
+        "latest": "9.0.1.4",
+        "latestReleaseDate": "2002-11-01",
         "lts": false,
         "extendedSupport": false
       }
@@ -2724,8 +2748,8 @@
         "cycle": "27",
         "releaseDate": "2026-09-15",
         "eol": "2027-03-31",
-        "latest": "27.0.1.0.3",
-        "latestReleaseDate": "2026-10-24",
+        "latest": "27.0.1.1",
+        "latestReleaseDate": "2026-11-17",
         "link": "https://www.oracle.com/java/technologies/javase/27all-relnotes.html",
         "lts": false,
         "extendedSupport": false
@@ -2745,8 +2769,8 @@
         "lts": true,
         "releaseDate": "2025-09-16",
         "eol": "2030-09-30",
-        "latest": "25.0.5.0.3",
-        "latestReleaseDate": "2026-10-24",
+        "latest": "25.0.5.1",
+        "latestReleaseDate": "2026-11-17",
         "link": "https://www.oracle.com/java/technologies/javase/25all-relnotes.html",
         "extendedSupport": "2033-09-30"
       },
@@ -2784,8 +2808,8 @@
         "lts": true,
         "releaseDate": "2023-09-19",
         "eol": "2028-09-30",
-        "latest": "21.0.13.0.3",
-        "latestReleaseDate": "2026-10-24",
+        "latest": "21.0.13.1",
+        "latestReleaseDate": "2026-11-17",
         "extendedSupport": "2031-09-30"
       },
       {
@@ -2820,8 +2844,8 @@
         "lts": true,
         "releaseDate": "2021-09-14",
         "eol": "2026-09-30",
-        "latest": "17.0.21.0.3",
-        "latestReleaseDate": "2026-10-24",
+        "latest": "17.0.21.1",
+        "latestReleaseDate": "2026-11-17",
         "extendedSupport": "2029-09-30"
       },
       {
@@ -2874,8 +2898,8 @@
         "lts": true,
         "releaseDate": "2018-09-25",
         "eol": "2023-09-30",
-        "latest": "11.0.33.0.3",
-        "latestReleaseDate": "2026-10-24",
+        "latest": "11.0.33.1",
+        "latestReleaseDate": "2026-11-17",
         "extendedSupport": "2032-01-31"
       },
       {
@@ -2901,8 +2925,8 @@
         "lts": true,
         "releaseDate": "2014-03-18",
         "eol": "2022-03-31",
-        "latest": "8u511b33",
-        "latestReleaseDate": "2026-10-24",
+        "latest": "8u513",
+        "latestReleaseDate": "2026-11-17",
         "extendedSupport": "2030-12-31"
       },
       {
@@ -2991,8 +3015,8 @@
         "cycle": "8.6",
         "releaseDate": "2026-11-19",
         "eol": "2030-12-31",
-        "latest": "8.6.0",
-        "latestReleaseDate": "2026-11-19",
+        "latest": "8.6.1",
+        "latestReleaseDate": "2026-12-17",
         "lts": false,
         "support": "2028-12-31"
       },
@@ -3000,8 +3024,8 @@
         "cycle": "8.5",
         "releaseDate": "2025-11-20",
         "eol": "2029-12-31",
-        "latest": "8.5.13",
-        "latestReleaseDate": "2026-11-19",
+        "latest": "8.5.14",
+        "latestReleaseDate": "2026-12-17",
         "lts": false,
         "support": "2027-12-31"
       },
@@ -3009,8 +3033,8 @@
         "cycle": "8.4",
         "releaseDate": "2024-11-21",
         "eol": "2028-12-31",
-        "latest": "8.4.28",
-        "latestReleaseDate": "2026-11-19",
+        "latest": "8.4.29",
+        "latestReleaseDate": "2026-12-17",
         "lts": false,
         "support": "2026-12-31"
       },
@@ -3018,8 +3042,8 @@
         "cycle": "8.3",
         "releaseDate": "2023-11-23",
         "eol": "2027-12-31",
-        "latest": "8.3.37",
-        "latestReleaseDate": "2026-11-19",
+        "latest": "8.3.38",
+        "latestReleaseDate": "2026-12-17",
         "lts": false,
         "support": "2025-12-31"
       },
@@ -3027,8 +3051,8 @@
         "cycle": "8.2",
         "releaseDate": "2022-12-08",
         "eol": "2026-12-31",
-        "latest": "8.2.36",
-        "latestReleaseDate": "2026-11-19",
+        "latest": "8.2.37",
+        "latestReleaseDate": "2026-12-17",
         "lts": false,
         "support": "2024-12-31"
       },
@@ -3475,8 +3499,8 @@
         "cycle": "7.7",
         "releaseDate": "2026-11-10",
         "eol": "2028-11-14",
-        "latest": "7.7.0",
-        "latestReleaseDate": "2026-11-10",
+        "latest": "7.7.1",
+        "latestReleaseDate": "2026-12-08",
         "dotnetVersion": ".NET 11.0",
         "lts": false
       },
@@ -3485,8 +3509,8 @@
         "lts": true,
         "releaseDate": "2026-03-18",
         "eol": "2028-11-14",
-        "latest": "7.6.10",
-        "latestReleaseDate": "2026-11-10",
+        "latest": "7.6.11",
+        "latestReleaseDate": "2026-12-08",
         "dotnetVersion": ".NET 10.0"
       },
       {
@@ -3576,8 +3600,8 @@
         "cycle": "3.15",
         "releaseDate": "2026-10-09",
         "eol": "2031-10-31",
-        "latest": "3.15.2",
-        "latestReleaseDate": "2026-10-25",
+        "latest": "3.15.3",
+        "latestReleaseDate": "2026-12-08",
         "pep": "PEP-0790",
         "lts": false,
         "support": "2028-10-09"
@@ -3586,8 +3610,8 @@
         "cycle": "3.14",
         "releaseDate": "2025-10-07",
         "eol": "2030-10-31",
-        "latest": "3.14.10",
-        "latestReleaseDate": "2026-10-25",
+        "latest": "3.14.11",
+        "latestReleaseDate": "2026-12-08",
         "pep": "PEP-0745",
         "lts": false,
         "support": "2027-10-01"
@@ -3808,8 +3832,8 @@
         "cycle": "8.12",
         "releaseDate": "2026-11-22",
         "eol": false,
-        "latest": "8.12.0",
-        "latestReleaseDate": "2026-11-22",
+        "latest": "8.12.2",
+        "latestReleaseDate": "2026-12-08",
         "lts": false,
         "support": true
       },
@@ -3817,8 +3841,8 @@
         "cycle": "8.10",
         "releaseDate": "2026-07-29",
         "eol": false,
-        "latest": "8.10.3",
-        "latestReleaseDate": "2026-10-26",
+        "latest": "8.10.5",
+        "latestReleaseDate": "2026-12-08",
         "lts": false,
         "support": "2026-11-22"
       },
@@ -3826,8 +3850,8 @@
         "cycle": "8.8",
         "releaseDate": "2026-05-25",
         "eol": "2027-01-29",
-        "latest": "8.8.4",
-        "latestReleaseDate": "2026-10-26",
+        "latest": "8.8.6",
+        "latestReleaseDate": "2026-12-08",
         "lts": false,
         "support": "2026-07-29"
       },
@@ -3835,8 +3859,8 @@
         "cycle": "8.6",
         "releaseDate": "2026-02-11",
         "eol": "2026-11-25",
-        "latest": "8.6.8",
-        "latestReleaseDate": "2026-10-26",
+        "latest": "8.6.10",
+        "latestReleaseDate": "2026-12-08",
         "lts": false,
         "support": "2026-05-25"
       },
@@ -3844,8 +3868,8 @@
         "cycle": "8.4",
         "releaseDate": "2025-11-18",
         "eol": "2026-08-10",
-        "latest": "8.4.8",
-        "latestReleaseDate": "2026-10-26",
+        "latest": "8.4.10",
+        "latestReleaseDate": "2026-12-08",
         "lts": false,
         "support": "2026-02-11"
       },
@@ -3853,8 +3877,8 @@
         "cycle": "8.2",
         "releaseDate": "2025-08-04",
         "eol": "2030-09-01",
-        "latest": "8.2.11",
-        "latestReleaseDate": "2026-10-26",
+        "latest": "8.2.13",
+        "latestReleaseDate": "2026-12-08",
         "lts": false,
         "support": "2025-11-18"
       },
@@ -3928,8 +3952,8 @@
         "releaseDate": "2024-10-03",
         "eol": false,
         "minJavaVersion": "17",
-        "latest": "11.0.29",
-        "latestReleaseDate": "2026-11-09",
+        "latest": "11.0.30",
+        "latestReleaseDate": "2026-12-03",
         "lts": false
       },
       {
@@ -3937,8 +3961,8 @@
         "releaseDate": "2022-09-23",
         "eol": false,
         "minJavaVersion": "11",
-        "latest": "10.1.62",
-        "latestReleaseDate": "2026-11-10",
+        "latest": "10.1.63",
+        "latestReleaseDate": "2026-12-04",
         "lts": false
       },
       {
@@ -3955,8 +3979,8 @@
         "releaseDate": "2017-09-27",
         "eol": "2027-03-31",
         "minJavaVersion": "8",
-        "latest": "9.0.124",
-        "latestReleaseDate": "2026-11-09",
+        "latest": "9.0.125",
+        "latestReleaseDate": "2026-12-03",
         "lts": false
       },
       {
@@ -4141,7 +4165,7 @@
         "latest": "10.0.14393",
         "link": "https://learn.microsoft.com/windows/release-health/windows-server-release-info",
         "support": "2022-01-11",
-        "extendedSupport": "2030-01-12"
+        "extendedSupport": "2030-01-08"
       },
       {
         "cycle": "2012-r2",
